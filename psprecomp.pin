@@ -1,7 +1,11 @@
 # Pinned commit of github.com/mstan/psprecomp used by this game repository.
 # A bump is a deliberate, reviewable compatibility change. Update the SHA
 # only after recording the core-side behavior pulled into this repository.
-sha = 4bf74cd084ee79bca6b52c36d9e5a814c5bb82f5
+sha = ec54d1a400e90bfc2362f07a84e6c0514c8ca03d
+# 2026-07-14 M0 executable-specification checkpoint: locked profile identity,
+# address-map metadata, partial fail-closed ISA generation, and the pre-kernel
+# PRX/corpus input boundary. CPU execution and runtime packaging remain absent.
+# Previous pin: 4bf74cd084ee79bca6b52c36d9e5a814c5bb82f5.
 # 2026-07-14 foundation checkpoint: repository constitution, fail-closed
 # source/link policy, and the reviewed P0 cache crucible. Runtime packaging is
 # not present yet, so normal game builds remain gated on the core package.
