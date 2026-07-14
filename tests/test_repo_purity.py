@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Black-box tests for the thin-repository purity audit."""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+
+def _this_file() -> Path:
+    text = str(__file__).replace("\\", "/")
+    path = Path(text)
+    return (path if path.is_absolute() else Path.cwd() / path).resolve()
+
+
+REPOSITORY_ROOT = _this_file().parents[1]
+SCRIPT = REPOSITORY_ROOT / "tools" / "audit_repo.py"
+SPEC = importlib.util.spec_from_file_location("audit_repo", SCRIPT)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError(f"cannot load purity auditor from {SCRIPT}")
+AUDITOR = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(AUDITOR)
+
+
+class RepositoryPurityTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary_directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary_directory.name) / "thin-repo"
+        self.root.mkdir()
+        subprocess.run(
+            ["git", "init", "-q", str(self.root)], check=True, timeout=10
+        )
+        for relative in AUDITOR.ALLOWED_FILES:
+            path = self.root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if relative.endswith(".py"):
+                path.write_text('"""Test fixture."""\n', encoding="utf-8")
+            elif relative.endswith(".toml"):
+                path.write_text("schema_version = 1\n", encoding="utf-8")
+            elif relative == ".gitignore":
+                path.write_text("*.cso\nbuild*/\n", encoding="utf-8")
+            else:
+                path.write_text(f"text fixture for {relative}\n", encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.temporary_directory.cleanup()
+
+    def run_audit(self) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [str(Path(__import__("sys").executable)), str(SCRIPT), "--root", str(self.root)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def test_cygwin_managed_drive_colon_matches_ascii_drive_colon(self) -> None:
+        encoded = "C\uf03a/Users/PathRegression/build"
+        self.assertEqual(
+            AUDITOR.portable_path(encoded),
+            AUDITOR.portable_path("C:/Users/PathRegression/build"),
+        )
+
+    def test_rejects_ambiguous_private_use_and_control_paths(self) -> None:
+        with self.assertRaisesRegex(AUDITOR.PurityError, "ambiguous"):
+            AUDITOR.portable_path("C:/Users/bad\uf041path")
+        with self.assertRaisesRegex(AUDITOR.PurityError, "forbidden"):
+            AUDITOR.portable_path("C:/Users/bad\tpath")
+
+    def test_git_timeout_is_finite_and_reported_without_spawning(self) -> None:
+        timeout = subprocess.TimeoutExpired(["git", "ls-files"], 10)
+        with mock.patch.object(AUDITOR.subprocess, "run", side_effect=timeout):
+            with self.assertRaisesRegex(AUDITOR.PurityError, "timed out"):
+                AUDITOR._git(self.root, "ls-files", "-z")
+
+    def test_private_use_root_entry_is_rejected_before_git_traversal(self) -> None:
+        (self.root / ("C" + "\uf03a")).mkdir()
+        with mock.patch.object(
+            AUDITOR,
+            "_git",
+            side_effect=AssertionError("Git must not run before path preflight"),
+        ):
+            with self.assertRaisesRegex(AUDITOR.PurityError, "refusing Git traversal"):
+                AUDITOR.audit(self.root)
+
+    def test_accepts_exact_allowlisted_text_and_ignored_local_cso(self) -> None:
+        (self.root / "local.cso").write_bytes(b"CISO\0local user bytes")
+        completed = self.run_audit()
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+
+    def test_rejects_unignored_extra_file(self) -> None:
+        (self.root / "notes.txt").write_text("not allowlisted\n", encoding="utf-8")
+        completed = self.run_audit()
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("forbidden", completed.stderr)
+
+    def test_rejects_force_added_game_content(self) -> None:
+        payload = self.root / "forced.cso"
+        payload.write_bytes(b"CISO\0game bytes")
+        subprocess.run(
+            ["git", "-C", str(self.root), "add", "-f", "forced.cso"],
+            check=True,
+            timeout=10,
+        )
+        completed = self.run_audit()
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("forced.cso", completed.stderr)
+
+    def test_rejects_disguised_binary_in_worktree(self) -> None:
+        (self.root / "README.md").write_bytes(b"CISO" + b"\0" * 64)
+        completed = self.run_audit()
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("binary/game-content signature", completed.stderr)
+
+    def test_rejects_disguised_binary_staged_behind_clean_worktree(self) -> None:
+        readme = self.root / "README.md"
+        readme.write_bytes(b"CISO" + b"\0" * 64)
+        subprocess.run(
+            ["git", "-C", str(self.root), "add", "README.md"],
+            check=True,
+            timeout=10,
+        )
+        readme.write_text("clean-looking worktree text\n", encoding="utf-8")
+        completed = self.run_audit()
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("index README.md", completed.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

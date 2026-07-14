@@ -1,0 +1,20 @@
+schema_version = 1
+
+[game]
+id = "megaman-x-maverick-hunter"
+title = "Mega Man Maverick Hunter X"
+platform = "psp"
+
+[machine]
+model_generation = "01g"
+firmware_version = "6.61"
+ram_mib = 32
+
+[input]
+status = "invalid"
+role = "commercial_umd_dump"
+path = "Megaman Maverick Hunter X.cso"
+format = "cso"
+hash_algorithm = "sha256"
+byte_size = 439389058
+sha256 = "7ac84ed19f80ea1382e38d19035a078a0f6e9ef0a43c803229cad7a8782ccc9b"

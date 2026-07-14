@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Fail closed unless the thin game repository contains only reviewed text."""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tomllib
+import unicodedata
+
+
+ALLOWED_FILES = frozenset(
+    {
+        ".gitignore",
+        "CMakeLists.txt",
+        "README.md",
+        "game.toml",
+        "psprecomp.pin",
+        "seeds/README.md",
+        "seeds/entrypoints.toml",
+        "tests/test_repo_purity.py",
+        "tests/test_verify_input_manifest.py",
+        "tools/audit_repo.py",
+        "tools/verify_input_manifest.py",
+    }
+)
+MAX_TEXT_SIZE = 256 * 1024
+WINDOWS_ABSOLUTE = re.compile(r"^[A-Za-z]:[\\/]")
+BINARY_PREFIXES = (b"CISO", b"\x7fELF", b"\0PBP", b"PK\x03\x04")
+SUBPROCESS_TIMEOUT_SECONDS = 10
+
+
+class PurityError(RuntimeError):
+    """Raised when repository contents violate the thin-repo policy."""
+
+
+def portable_path(raw_path: str | os.PathLike[str]) -> Path:
+    text = os.fspath(raw_path)
+    normalized: list[str] = []
+    decoded_drive_colon = False
+    for position, character in enumerate(text):
+        codepoint = ord(character)
+        category = unicodedata.category(character)
+        # Cygwin managed mounts encode an otherwise-illegal byte as
+        # U+F000 + byte. Decode only byte 0x3A in the drive-colon position.
+        if 0xF000 <= codepoint <= 0xF0FF:
+            decoded = chr(codepoint - 0xF000)
+            if position == 1 and re.fullmatch(r"[A-Za-z]", text[0]) and decoded == ":":
+                normalized.append(decoded)
+                decoded_drive_colon = True
+                continue
+            raise PurityError(
+                f"ambiguous Cygwin managed-name byte U+{codepoint:04X} in path"
+            )
+        if category.startswith("C"):
+            raise PurityError(
+                f"control/private-use character U+{codepoint:04X} is forbidden in paths"
+            )
+        normalized.append(character)
+    text = "".join(normalized)
+    if decoded_drive_colon and not WINDOWS_ABSOLUTE.match(text):
+        raise PurityError("managed-name drive colon is not followed by an absolute path")
+
+    if os.name == "posix" and WINDOWS_ABSOLUTE.match(text):
+        try:
+            conversion = subprocess.run(
+                ["cygpath", "-u", "--", text],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=SUBPROCESS_TIMEOUT_SECONDS,
+            )
+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            raise PurityError(f"cannot normalize Windows path {text!r}: {error}") from error
+        text = conversion.stdout.strip()
+    elif os.name == "posix":
+        text = text.replace("\\", "/")
+    path = Path(text)
+    if not path.is_absolute():
+        path = Path.cwd() / path
+    return path.resolve()
+
+
+def _git(root: Path, *arguments: str) -> bytes:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(root), *arguments],
+            check=True,
+            capture_output=True,
+            timeout=SUBPROCESS_TIMEOUT_SECONDS,
+        ).stdout
+    except subprocess.TimeoutExpired as error:
+        raise PurityError(
+            f"git inventory timed out after {SUBPROCESS_TIMEOUT_SECONDS} seconds"
+        ) from error
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise PurityError(f"git inventory failed: {error}") from error
+
+
+def _paths(output: bytes) -> set[str]:
+    return {
+        item.decode("utf-8", "strict").replace("\\", "/")
+        for item in output.split(b"\0")
+        if item
+    }
+
+
+def _validate_text(path: str, data: bytes, source: str) -> None:
+    if len(data) > MAX_TEXT_SIZE:
+        raise PurityError(f"{source} {path} exceeds the {MAX_TEXT_SIZE}-byte text limit")
+    if data.startswith(BINARY_PREFIXES):
+        raise PurityError(f"{source} {path} begins with a binary/game-content signature")
+    if b"\0" in data:
+        raise PurityError(f"{source} {path} contains NUL bytes")
+    try:
+        text = data.decode("utf-8", "strict")
+    except UnicodeDecodeError as error:
+        raise PurityError(f"{source} {path} is not UTF-8 text") from error
+    forbidden_controls = [
+        character
+        for character in text
+        if ord(character) < 32 and character not in "\t\n\r"
+    ]
+    if forbidden_controls:
+        raise PurityError(f"{source} {path} contains binary control characters")
+    if path.endswith(".py"):
+        try:
+            ast.parse(text, filename=path)
+        except SyntaxError as error:
+            raise PurityError(f"{source} {path} is not valid Python: {error}") from error
+    if path.endswith(".toml"):
+        try:
+            tomllib.loads(text)
+        except tomllib.TOMLDecodeError as error:
+            raise PurityError(f"{source} {path} is not valid TOML: {error}") from error
+
+
+def audit(root: Path) -> None:
+    root = root.resolve(strict=True)
+    if not (root / ".git").exists():
+        raise PurityError(f"not a Git repository: {root}")
+    try:
+        top_level_names = [entry.name for entry in os.scandir(root)]
+    except OSError as error:
+        raise PurityError(f"cannot inspect repository root: {error}") from error
+    for name in top_level_names:
+        if re.fullmatch(r"[A-Za-z]:", name):
+            raise PurityError(
+                "repository root contains an ambiguous managed drive-like "
+                "entry; refusing Git traversal"
+            )
+        for character in name:
+            if unicodedata.category(character).startswith("C"):
+                raise PurityError(
+                    "repository root contains an ambiguous control/private-use "
+                    f"entry U+{ord(character):04X}; refusing Git traversal"
+                )
+    visible = _paths(
+        _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    )
+    missing = sorted(ALLOWED_FILES - visible)
+    forbidden = sorted(visible - ALLOWED_FILES)
+    if missing or forbidden:
+        details: list[str] = []
+        if missing:
+            details.append(f"missing required files: {', '.join(missing)}")
+        if forbidden:
+            details.append(f"forbidden tracked/staged/unignored files: {', '.join(forbidden)}")
+        raise PurityError("; ".join(details))
+
+    tracked = _paths(_git(root, "ls-files", "-z", "--cached"))
+    stage_records = _git(root, "ls-files", "--stage", "-z").split(b"\0")
+    for record in stage_records:
+        if not record:
+            continue
+        metadata, raw_path = record.split(b"\t", 1)
+        mode, _object_id, stage = metadata.decode("ascii").split()
+        path = raw_path.decode("utf-8", "strict").replace("\\", "/")
+        if stage != "0" or mode not in {"100644", "100755"}:
+            raise PurityError(f"index entry {path} is not an ordinary stage-0 file")
+
+    for relative in sorted(ALLOWED_FILES):
+        worktree_path = root / relative
+        if worktree_path.is_symlink() or not worktree_path.is_file():
+            raise PurityError(f"worktree entry {relative} is not a non-symlink regular file")
+        _validate_text(relative, worktree_path.read_bytes(), "worktree")
+        if relative in tracked:
+            index_data = _git(root, "show", f":{relative}")
+            _validate_text(relative, index_data, "index")
+
+
+def main() -> int:
+    script_path = portable_path(__file__)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default=str(script_path.parents[1]))
+    arguments = parser.parse_args()
+    try:
+        root = portable_path(arguments.root)
+        audit(root)
+    except (PurityError, OSError, UnicodeError, subprocess.SubprocessError) as error:
+        print(f"repository purity audit failed: {error}", file=sys.stderr)
+        return 1
+    print(f"repository purity audit passed: {root}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
