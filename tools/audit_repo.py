@@ -24,9 +24,9 @@ ALLOWED_FILES = frozenset(
         "seeds/README.md",
         "seeds/entrypoints.toml",
         "tests/test_repo_purity.py",
-        "tests/test_verify_input_manifest.py",
+        "tests/test_checkpoint.py",
         "tools/audit_repo.py",
-        "tools/verify_input_manifest.py",
+        "tools/build.py",
     }
 )
 MAX_TEXT_SIZE = 256 * 1024

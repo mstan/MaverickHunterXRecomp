@@ -65,3 +65,16 @@ CMakeUserPresets.json
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Private stand-up source, profiles, recordings and execution snapshots.
+UserData/
+diagnostics/
+recordings/
+states/
+*.ppst
+source-cache/
+runtime-source/
+private-source/
+verified-inputs/
+reports/
+*.log

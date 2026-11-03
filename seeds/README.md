@@ -1,10 +1,11 @@
-# Discovery seeds
+# Historical discovery seeds
 
-`entrypoints.toml` is the authoritative game-specific seed set consumed by
-the core recompiler. It is intentionally empty at repository creation: no
-entry point has yet been established by the real PSP loader, executable
-metadata, a hardware trace, or another accepted authority.
+`entrypoints.toml` is the original empty scaffold seed set. It is not the
+authority for the qualified runtime's 68,550 AOT sites and is not a sufficient
+regeneration input. The runtime used retained private loader/base/capture and
+AOT-profile inputs outside this repository. Its exact generated source is
+provided in the matching private corresponding-source package.
 
-Seeds are admitted only with a guest address, CPU profile, authority class,
-and provenance. Observed interior addresses and unclassified dispatch misses
-remain interpreter inputs; they are not promoted here as function entries.
+No game instructions, generated AOT, firmware or captured guest memory belongs
+in this thin repository. New discovery seeds require actual authority and
+provenance; do not infer function entries from interior PCs or dispatch misses.
