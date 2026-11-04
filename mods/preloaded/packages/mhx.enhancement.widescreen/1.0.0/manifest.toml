@@ -1,0 +1,48 @@
+format_version = 5
+id = "mhx.enhancement.widescreen"
+version = "1.0.0"
+name = "Maverick Hunter X Widescreen"
+author = "mstan"
+description = "Title-owned camera, HUD and wider-world presentation for the admitted USA v1.01 image."
+resolver = "declarative"
+save_compatibility = "build-specific"
+
+[[target]]
+game_id = "ULUS10068"
+image_sha256 = "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27"
+
+[[feature]]
+id = "widescreen"
+name = "Widescreen"
+description = "Expand the game view and keep its HUD at the appropriate edges."
+group = "Display"
+default_enabled = false
+
+[[option]]
+feature = "widescreen"
+id = "aspect"
+label = "Aspect"
+description = "Fit follows the drawable window; fixed choices retain their selected view."
+group = "Display"
+type = "choice"
+default = "adaptive"
+
+[[option.choice]]
+value = "adaptive"
+label = "Fit to screen"
+
+[[option.choice]]
+value = "16:9"
+label = "16:9"
+
+[[option.choice]]
+value = "21:9"
+label = "21:9"
+
+[[option.choice]]
+value = "32:9"
+label = "32:9"
+
+[[plugin]]
+feature = "widescreen"
+id = "mhx.widescreen"

@@ -7,6 +7,14 @@ and the accepted explicit interpreter residual; JIT and IR execution are disable
 The owner accepted the MHX preview as solid. Stage-clear/progression-slot save
 and fresh-process reload are still human checks, not implied by that preview.
 
+The active enhancement branch adds opt-in adaptive widescreen, fixed 16:9/21:9/
+32:9 choices and native-proportional HUD/pause framing through the shared PSP
+mod catalog. Fresh profiles retain native PSP presentation. Title-owned guards,
+geometry contracts and current qualification limits are in
+[src/mods/README.md](src/mods/README.md). Private enhancement packages and final
+review are in progress; the immutable Source56 pins and download instructions
+below still describe the earlier published stand-up.
+
 `psprecomp.pin` names the engine source checkpoint. `game.toml` separately pins
 the immutable **qualified runtime origin PR41**
 `fe02a9afeb1b23a80fd2c509bbaf4e35fae57819`, PE SHA256

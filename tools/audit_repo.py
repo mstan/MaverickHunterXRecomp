@@ -20,13 +20,21 @@ ALLOWED_FILES = frozenset(
         "CMakeLists.txt",
         "README.md",
         "game.toml",
+        "mods/preloaded/packages/mhx.enhancement.widescreen/1.0.0/manifest.toml",
         "psprecomp.pin",
         "seeds/README.md",
         "seeds/entrypoints.toml",
+        "src/mods/README.md",
+        "src/mods/mhx_image_admission.h",
+        "src/mods/mhx_widescreen.h",
+        "tests/mhx_background_contract.cpp",
+        "tests/mhx_pause_contract.cpp",
+        "tests/mhx_widescreen_contract.cpp",
         "tests/test_repo_purity.py",
         "tests/test_checkpoint.py",
         "tools/audit_repo.py",
         "tools/build.py",
+        "tools/mhx_widescreen.py",
     }
 )
 MAX_TEXT_SIZE = 256 * 1024
