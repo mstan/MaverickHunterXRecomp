@@ -168,8 +168,9 @@ def apply(files, root=None):
                     " batch=" + std::to_string(count) + " view=" +
                     std::to_string(gstate.viewMatrix[9]) + "," + std::to_string(gstate.viewMatrix[10]) + "," +
                     std::to_string(gstate.viewMatrix[11]));
-            if (mhxConsumedAspect > 0) PspllrMods::SetSceneAspect(mhxConsumedAspect);
+            if (mhxConsumedAspect > 0) PspllrMods::SetSceneAspect(mhxConsumedAspect, true);
             if (MhxWidescreen::Active(mhxFrame) && (dec->VertexType() & 0x00ffffffu) == 0x80011eu) {
+                double mhxUIConsumedAspect = 0;
                 const unsigned mhxPauseScene = Memory::ReadUnchecked_U8(0x08a27850u);
                 const unsigned mhxPauseController = Memory::ReadUnchecked_U8(0x08a32870u);
                 const u32 mhxPlayer = Memory::ReadUnchecked_U32(0x08a27a00u);
@@ -182,8 +183,9 @@ def apply(files, root=None):
                         mhxHudDomain && @HUD_WORDS@,
                         mhxPauseDomain && @PAUSE_WORDS@,
                         dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
-                        dec->GetDecVtxFmt().posoff, gstate.projMatrix))
+                        dec->GetDecVtxFmt().posoff, gstate.projMatrix, &mhxUIConsumedAspect))
                     throw std::runtime_error("Incompatible MHX HUD/pause UI geometry/code");
+                if (mhxUIConsumedAspect > 0) PspllrMods::SetSceneAspect(mhxUIConsumedAspect);
             }'''
     after = after.replace('@PAUSE_WORDS@', 'MhxWidescreen::PauseOriginalCode({' + ', '.join(
         f'Memory::ReadUnchecked_U32(0x{pc:08x}u)' for pc, _ in PAUSE_WORDS) + '})')

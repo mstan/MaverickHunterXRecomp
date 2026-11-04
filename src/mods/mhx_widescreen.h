@@ -104,10 +104,25 @@ inline bool HudOriginalCode(const std::array<std::uint32_t, 4> &words) {
         0x0e24964au,0xa6240008u,0x340bfff7u,0xa6240018u,
     };
 }
+// The original pause veil is a 6x4 grid of 88-pixel sprites. Its atlas patch
+// has horizontal-uniform alternating scanlines, unlike panel/icon artwork.
+// Keep this exact family across the full rendered view; centering/shrinking
+// it with the native-sized menu would leave the extended margins uncovered.
+inline bool PauseVeilPair(const std::uint8_t *source) {
+    const auto *last = source + 16;
+    const int x = Signed16(source + 8), y = Signed16(source + 10);
+    return LE16(source) == 168 && LE16(source + 2) == 0 &&
+        LE16(last) == 256 && LE16(last + 2) == 88 &&
+        x >= 0 && x <= 440 && x % 88 == 0 && y >= 0 && y <= 264 && y % 88 == 0 &&
+        Signed16(last + 8) == x + 88 && Signed16(last + 10) == y + 88 &&
+        LE16(source + 12) == 65526 && LE16(last + 12) == 65526 &&
+        LE32(last + 4) == 0xffffffffu;
+}
 template<class Frame> inline bool FrameUI(const Frame &frame, unsigned sceneState,
         unsigned controllerState, bool activePlayer, bool hudCode, bool pauseCode, std::uint32_t vertexType,
         int sourceStride, const std::uint8_t *source, int count,
-        std::uint8_t *decoded, int stride, int positionOffset, const float *projection) {
+        std::uint8_t *decoded, int stride, int positionOffset, const float *projection,
+        double *consumedAspect = nullptr) {
     const bool hud = activePlayer && sceneState <= 12;
     const bool pause = sceneState >= 4 && sceneState <= 7 && controllerState >= 1 && controllerState <= 3;
     if (!Active(frame) || (!hud && !pause) || (vertexType & 0x00ffffffu) != 0x80011eu ||
@@ -130,7 +145,6 @@ template<class Frame> inline bool FrameUI(const Frame &frame, unsigned sceneStat
     if (!foundHud && !foundPause) return true;
     double requested, aspect;
     if (!Aspect(frame, requested) || !RenderAspect(projection, aspect)) return false;
-    if (aspect == NativeAspect) return true; // Native render epoch is exact identity.
     if ((foundHud && !hudCode) || (foundPause && !pauseCode) || (count & 1) || !decoded || stride < 12 || positionOffset < 0 ||
             positionOffset > stride - 12) return false;
     const double ratio = aspect / NativeAspect;
@@ -146,10 +160,21 @@ template<class Frame> inline bool FrameUI(const Frame &frame, unsigned sceneStat
             if (actual != expected) return false;
         }
     }
+    // A recognized native render epoch also publishes its validated aspect,
+    // while retaining exact decoded/source bytes. Unrelated or rejected draws
+    // never publish, even if their projection alone looks supported.
+    if (aspect == NativeAspect) {
+        if (consumedAspect) *consumedAspect = aspect;
+        return true;
+    }
     for (int begin = 0; begin < count; begin += 2) {
         const auto *first = source + begin*16;
         const int type = kind(LE16(first+12));
         if (!type) continue;
+        // All matching decoded XYZ were validated above. Original X already
+        // spans the whole output; UV/Y/color/depth and every source byte stay
+        // untouched. Only the exact veil family bypasses proportional framing.
+        if (type == 2 && PauseVeilPair(first)) continue;
         // Classify BOTH HUD vertices from the original first X. A rectangle
         // can cross the midpoint; its second vertex must keep the same edge.
         const double anchor = type == 1 ? (Signed16(first+8) >= 240 ? 480.0 : 0.0) : 240.0;
@@ -158,6 +183,7 @@ template<class Frame> inline bool FrameUI(const Frame &frame, unsigned sceneStat
             std::memcpy(decoded + i*stride + positionOffset, &x, 4);
         }
     }
+    if (consumedAspect) *consumedAspect = aspect;
     return true;
 }
 inline bool BackgroundQuad(const std::uint8_t *source) {

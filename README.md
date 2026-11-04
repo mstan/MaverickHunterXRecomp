@@ -5,8 +5,8 @@ using the private [PSPLLR engine](https://github.com/mstan/pspllr). The owned
 Windows runtime uses native HLE and68,550 AOT sites with the accepted explicit
 interpreter residual; JIT and IR execution remain disabled.
 
-The shared PSP-themed recomp-ui launcher exposes optional resizable presentation,
-internal resolution, real supersampling and MHX widescreen. Fresh profiles retain
+The shared PSP-themed recomp-ui launcher has an always-resizable window. Internal
+resolution, real supersampling and MHX widescreen are opt-in. Fresh profiles retain
 native PSP480x272 with enhancements off. Enabling widescreen initially chooses
 **Fit to screen**; fixed16:9,21:9 and32:9 are available. Explicit saved choices
 survive restarts. Title-owned projection, authored world coverage, activation/
@@ -18,12 +18,16 @@ Build.cmd and corresponding-source identity. Later metadata commits do not
 silently change the qualified runtime origin. The immutable earlier stand-up
 remains available at `standup-source56`.
 
-Current feature-branch UI feedback adds a visible named-controller chooser with
-direct SDL DualSense gameplay input, an always-resizable window and the pinned
-US cover in assets. The Source59 owner preview preserves the existing saved
-IR/SSAA/Fit and native-save profile. Physical controller feel remains human
-validation. The exact qualified Source58 source/archive locks below remain the
-earlier immutable checkpoint; this preview is not a new packaged release.
+Current feedback includes named-controller/direct SDL DualSense support, an
+always-resizable window and the pinned US cover. Source60 fixes image-layout
+flicker and the extended pause veil; the owner passed both checks. The current
+source also adds default-On Diagnostic recording under Mods, pending new
+native/UI builds. Later dialogue, WARNING, stage-boundary and boss-entry bugs
+remain open in the engine's
+[owner bug burndown](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/handoffs/PSPLLR-OWNER-BUG-BURNDOWN-20261103.md).
+The original saved IR/SSAA/Fit/controller/native-save profile is preserved.
+Source58 source/archive locks below remain the earlier immutable package;
+the Source60 preview is not a new packaged release.
 
 ## Obtain and verify the private candidate
 
@@ -71,7 +75,7 @@ Do not replace player data when updating a build.
 
 ## Qualification and human checks
 
-Current10 passes live Fit/native resize and pause/resume, a brief wide SSAA2
+Immutable Source58 Current10 passes live Fit/native resize and pause/resume, a brief wide SSAA2
 check (1936x544 render to960x270 output), current-build state restore with held
 fire, and strict normal-boot5876/state779 sampled checkpoints/events. Prior
 fixed-aspect, world/HUD and actual moving-placement observations remain bounded
