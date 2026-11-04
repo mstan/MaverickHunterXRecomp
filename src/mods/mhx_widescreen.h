@@ -47,7 +47,9 @@ inline bool EntryOriginalCode(const std::array<std::uint32_t,4> &words) {
     return words==std::array<std::uint32_t,4>{0x908500dbu,0xa2040025u,0xa2000026u,0xa2040025u};
 }
 
-// Boss placement 04/80/00 starts an encounter, not just visible geometry.
+// Boss placement 04/80/00 and the qualified Launch04/93 controllers start
+// encounters, not just visible geometry. Their native activation also prevents
+// closing an entrance before the player has physically crossed its gate.
 // The qualified Launch entry also retains native activation until READY ends:
 // its X=200 walker otherwise reaches and interrupts X's teleport-in script.
 // Its authored activation must use native planes in BOTH current/previous
@@ -61,10 +63,10 @@ inline bool EntryOriginalCode(const std::array<std::uint32_t,4> &words) {
 template<class Frame>
 inline bool BossActivation(const Frame &frame, const std::uint8_t *placement,
                            float nativeWidth, const float *matrix, const float *point,
-                           float radius, std::uint32_t &outside, bool nativeEntry=false) {
+                           float radius, std::uint32_t &outside, bool nativePlacement=false) {
     if (!Active(frame)) return true;
     if (!placement) return false;
-    if (!nativeEntry && (placement[12] != 4 || placement[13] != 0x80 || placement[14] != 0))
+    if (!nativePlacement && (placement[12] != 4 || placement[13] != 0x80 || placement[14] != 0))
         return true;
     if (!matrix || !point || (nativeWidth != 480 && nativeWidth != 320) ||
             !std::isfinite(radius) || radius < 0 || point[3] != 1) return false;
@@ -196,6 +198,20 @@ inline std::uint16_t LE16(const std::uint8_t *p) { return p[0] | (std::uint16_t(
 inline std::uint32_t LE32(const std::uint8_t *p) {
     return p[0] | (std::uint32_t(p[1]) << 8) | (std::uint32_t(p[2]) << 16) | (std::uint32_t(p[3]) << 24);
 }
+
+// The original Launch miniboss constructor0899F058 closes its room entrance.
+// Admit the two authored04/93 placements, while leaving ordinary visible actors
+// and independent03/0E gate objects on their normal wide path. Byte15 contains
+// authored variants; byte17 includes a mutable activation latch and is not an
+// identity field. This predicate only reads original placement bytes.
+inline bool NativeEncounterPlacement(unsigned stage, const std::uint8_t *p) {
+    if(!p || p[12]!=4 || p[14]!=0) return false;
+    if(p[13]==0x80) return true;
+    if((stage&255u)!=4 || p[13]!=0x93 || LE32(p+8)!=0) return false;
+    return (LE32(p)==Bits(3700.f) && LE32(p+4)==Bits(-535.f)) ||
+           (LE32(p)==Bits(4050.f) && LE32(p+4)==Bits(-140.f));
+}
+
 inline int Signed16(const std::uint8_t *p) {
     const int value = LE16(p);
     return value >= 32768 ? value - 65536 : value;

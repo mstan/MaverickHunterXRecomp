@@ -91,7 +91,9 @@ if (MhxWidescreen::Active(PspllrMods::FrameView())) {
         throw std::runtime_error("Incompatible MHX placement pointer");
     const u8 *record = Memory::GetPointerUnchecked(placement);
     const bool nativeEntry=@ENTRY_GATE@;
-    if (nativeEntry || (record[12] == 4 && record[13] == 0x80 && record[14] == 0)) {
+    const bool nativePlacement=nativeEntry || MhxWidescreen::NativeEncounterPlacement(
+        Memory::ReadUnchecked_U32(0x08a2784cu), record);
+    if (nativePlacement) {
         const u32 matrix = mips->r[5], point = mips->r[29] + @POINT@;
         if (!Memory::IsRAMAddress(matrix) || !Memory::IsValidRange(matrix, 64) ||
             !Memory::IsRAMAddress(point) || !Memory::IsValidRange(point, 16) ||
@@ -105,7 +107,7 @@ if (MhxWidescreen::Active(PspllrMods::FrameView())) {
         for (unsigned i=0;i<4;++i) position[i] = MhxWidescreen::Float(Memory::ReadUnchecked_U32(point+i*4));
         if (!MhxWidescreen::BossActivation(PspllrMods::FrameView(), record,
                 MhxWidescreen::Float(Memory::ReadUnchecked_U32(0x08a278b8u)),
-                planes, position, mips->f[26], mips->r[4], nativeEntry))
+                planes, position, mips->f[26], mips->r[4], nativePlacement))
             throw std::runtime_error("Incompatible MHX boss activation planes");
     }
 }
