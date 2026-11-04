@@ -22,7 +22,7 @@ HEADERS = {HEADER: 'mhx_widescreen.h', ADMISSION_HEADER: 'mhx_image_admission.h'
 _ENTRY_GATE = '''([]() {
     const u32 stage=Memory::ReadUnchecked_U32(0x08a2784cu);
     const u8 scene=Memory::ReadUnchecked_U8(0x08a27850u);
-    if(stage!=4u || scene>3) return false;
+    if((stage!=4u && stage!=2u) || scene>3) return false;
     const u32 player=Memory::ReadUnchecked_U32(0x08a27a00u);
     const bool present=Memory::IsRAMAddress(player) && Memory::IsValidRange(player,0xb4u);
     const bool entry=MhxWidescreen::NativeEntry(stage,scene,present,
@@ -54,7 +54,7 @@ HOOKS = (
      'const u32 stage=Memory::ReadUnchecked_U32(0x08a2784cu);\n'
      'const double nativeHalf=stage==1u ? 90.0 : 180.0*MhxWidescreen::NativeAspect/3.7320508075688772;\n'
      'const bool authoredLeft=(((stage==1u && c[16]==-10) || (stage==8u && c[16]==-90)) && c[18]==5000 ||\n'
-     '    stage==4u && c[16]==0 && c[18]==2000) && c[12]==180 && c[13]==30 && c[26]==90 &&\n'
+     '    (stage==4u && c[16]==0 || stage==2u && c[16]==-180) && c[18]==2000) && c[12]==180 && c[13]==30 && c[26]==90 &&\n'
      '    c[0]<=c[16]+c[26]+nativeHalf*(viewFrame.aspect/MhxWidescreen::NativeAspect-1);\n'
      'if (authoredLeft && !MhxWidescreen::BoundaryView(viewFrame,c,e,t,nativeHalf))\n'
      '    throw std::runtime_error("Incompatible MHX boundary view");\n'
@@ -120,18 +120,22 @@ HOOKS = tuple((pc,word,original,body.replace('@ENTRY_GATE@',_ENTRY_GATE)) for pc
 # The original renderer serializes frozen matrices into fresh GE commands even
 # while scene5 skips camera/AI updates. Replace only the temporary load operands;
 # all source matrices, previous cull planes and physical camera bytes stay intact.
+ESCAPE_WORDS=((0x08820db8,0x3405000b),(0x08820dbc,0xa0850010),
+              (0x0882b7c8,0x0e20836e),(0x0882b7cc,0x24847840))
+_ESCAPE_CODE='MhxWidescreen::EscapeOriginalCode({' + ','.join(
+    f'Memory::ReadUnchecked_U32(0x{pc:08x}u)' for pc,_ in ESCAPE_WORDS) + '})'
 _PAUSED_UPLOAD = '''
 const auto pauseFrame=PspllrMods::FrameView();
 const unsigned scene=Memory::ReadUnchecked_U8(0x08a27850u);
 const unsigned controller=Memory::ReadUnchecked_U8(0x08a32870u);
 const u32 matrix=mips->r[17];
-if(MhxWidescreen::Active(pauseFrame) && scene>=4 && scene<=7 && controller>=1 && controller<=3 &&
+if(MhxWidescreen::Active(pauseFrame) && MhxWidescreen::PausePresentation(scene,controller) &&
         (matrix==0x089ef690u || matrix==0x089f0c90u)) {
     if(Memory::ReadUnchecked_U32(0x0897db34u)!=0x8e250030u ||
             Memory::ReadUnchecked_U32(0x0897db38u)!=0x00052a02u ||
             Memory::ReadUnchecked_U32(0x0897db7cu)!=0x8e250080u ||
             Memory::ReadUnchecked_U32(0x0897db84u)!=0x00052a02u ||
-            !MhxWidescreen::PauseOriginalCode({
+            (scene==11 && !@ESCAPE_CODE@) || !MhxWidescreen::PauseOriginalCode({
                 Memory::ReadUnchecked_U32(0x088211a0u),Memory::ReadUnchecked_U32(0x08821230u),
                 Memory::ReadUnchecked_U32(0x0882a5c8u),Memory::ReadUnchecked_U32(0x0882ee7cu),
                 Memory::ReadUnchecked_U32(0x0882ee94u)}))
@@ -149,7 +153,7 @@ if(MhxWidescreen::Active(pauseFrame) && scene>=4 && scene<=7 && controller>=1 &&
     mips->r[5]=@OPERAND@;
     @MARK@
 }
-'''
+'''.replace('@ESCAPE_CODE@',_ESCAPE_CODE)
 HOOKS += tuple((pc,word,f'mips->r[5] = mips->space->ReadUnchecked_U32((mips->r[17] + {offset}u));',
                 _PAUSED_UPLOAD.replace('@OPERAND@',operand).replace('@MARK@',
                     'PspllrMods::MarkWideScene();' if operand=='p' else ''))
@@ -186,7 +190,7 @@ def apply(files, root=None, loading_backend=None):
     text = result[AOT].decode('utf-8')
     if 'MhxWidescreen::' in text:
         raise ValueError('MHX widescreen producer already applied')
-    for pc, word in PAUSE_WORDS + HUD_WORDS:
+    for pc, word in PAUSE_WORDS + HUD_WORDS + ESCAPE_WORDS:
         label = f' L_{pc:x}: {{'
         # These actual original pause instructions may execute through the
         # accepted residual path. Runtime live-word checks remain mandatory;
@@ -389,6 +393,14 @@ if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
                     gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
                 throw std::runtime_error("Incompatible MHX Launch sky layer");
             if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
+            double mhxStingAspect = 0;
+            if (!MhxWidescreen::StingBackdrop(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
+                    gstate.texwrap & 0xffffffu, gstate.texmapmode & 0xffffffu,
+                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
+                    dec->GetDecVtxFmt().posoff, dec->GetDecVtxFmt().uvoff, dec->GetDecVtxFmt().uvfmt,
+                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxStingAspect))
+                throw std::runtime_error("Incompatible MHX Sting backdrop layer");
+            if (mhxStingAspect > 0) PspllrMods::SetSceneAspect(mhxStingAspect, true);
             double mhxStormSkyAspect = 0;
             if (!MhxWidescreen::StormSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
                     gstate.texmapmode & 0xffffffu, dec->VertexType(), dec->VertexSize(), startPos, count,
@@ -415,10 +427,12 @@ if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
                 const unsigned mhxPauseScene = Memory::ReadUnchecked_U8(0x08a27850u);
                 const unsigned mhxPauseController = Memory::ReadUnchecked_U8(0x08a32870u);
                 const u32 mhxPlayer = Memory::ReadUnchecked_U32(0x08a27a00u);
-                const bool mhxHudDomain = mhxPauseScene <= 12 && Memory::IsRAMAddress(mhxPlayer) &&
-                    Memory::IsValid4AlignedRange(mhxPlayer, 0x38u);
-                const bool mhxPauseDomain = mhxPauseScene >= 4 && mhxPauseScene <= 7 &&
-                    mhxPauseController >= 1 && mhxPauseController <= 3;
+                const bool mhxPauseDomain = MhxWidescreen::PausePresentation(mhxPauseScene,mhxPauseController);
+                const bool mhxEscapePause = mhxPauseDomain && mhxPauseScene==11;
+                if (mhxEscapePause && !@ESCAPE_CODE@)
+                    throw std::runtime_error("Incompatible MHX original Escape transition");
+                const bool mhxHudDomain = mhxPauseScene <= 12 && (mhxEscapePause ||
+                    (Memory::IsRAMAddress(mhxPlayer) && Memory::IsValid4AlignedRange(mhxPlayer, 0x38u)));
                 const bool mhxStaticBriefing = mhxPauseScene == 9 && mhxPlayer == 0;
                 bool mhxDialogueHandled = false;
                 if (!MhxWidescreen::DialogueUI(mhxFrame, mhxPauseDomain, mhxMaterial,
@@ -441,6 +455,7 @@ if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
             }'''
     after = after.replace('@PAUSE_WORDS@', 'MhxWidescreen::PauseOriginalCode({' + ', '.join(
         f'Memory::ReadUnchecked_U32(0x{pc:08x}u)' for pc, _ in PAUSE_WORDS) + '})')
+    after = after.replace('@ESCAPE_CODE@',_ESCAPE_CODE)
     after = after.replace('@HUD_WORDS@', 'MhxWidescreen::HudOriginalCode({' + ', '.join(
         f'Memory::ReadUnchecked_U32(0x{pc:08x}u)' for pc, _ in HUD_WORDS) + '})')
     result[name] = draw.replace(anchor, anchor + after, 1).encode('utf-8')

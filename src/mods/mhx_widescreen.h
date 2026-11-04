@@ -34,13 +34,19 @@ template<class Frame> inline bool Aspect(const Frame &frame, double &aspect) {
     return std::isfinite(aspect) && aspect >= NativeAspect && aspect <= MaximumAspect;
 }
 
-// Launch's scene3 begins while the original player is still in entry mode0.
+// Escape YES calls08820DB8 from0882B7C8: scene5 becomes11 without closing
+// controller2. Its last menu/HUD remains visible through the original fade.
+inline bool PausePresentation(unsigned scene,unsigned controller) {
+    return (scene>=4 && scene<=7 && controller>=1 && controller<=3) || (scene==11 && controller==2);
+}
+
+// Launch/Sting scene3 begins while the original player is still in entry mode0.
 // The original dispatcher (08838AD0) waits for its animation before setting
 // mode1 at08838AF8. Early contact replaces mode0 with hurt mode15 and strands
 // that entry. Preserve the original view/activation until this authored handoff.
 inline bool NativeEntry(unsigned stage, unsigned scene, bool playerPresent, unsigned primary, unsigned mode,
         std::uint32_t vtable=0x089cb3a0u) {
-    return stage==4 && scene<=3 && (scene<=2 || !playerPresent ||
+    return (stage==4 || stage==2) && scene<=3 && (scene<=2 || !playerPresent ||
         (vtable==0x089cb3a0u && (primary==0 || (primary==1 && mode==0))));
 }
 inline bool EntryOriginalCode(const std::array<std::uint32_t,4> &words) {
@@ -234,22 +240,25 @@ inline bool RenderAspect(const float *projection, double &aspect) {
 template<class Frame> inline bool PausedUpload(const Frame &frame, unsigned stage,
         unsigned scene, unsigned controller, const float *camera, const float *view,
         const float *projection, std::uint32_t &viewX, std::uint32_t &projectionX) {
-    if (!Active(frame) || scene<4 || scene>7 || controller<1 || controller>3) return true;
+    if (!Active(frame) || !PausePresentation(scene,controller)) return true;
+    // Scene11 also spans teardown/loading. Cleared or non-perspective matrices
+    // there are authored transitions, not a new camera-layout failure.
+    const bool teardown=scene==11;
     double requested, previous;
-    if (!camera || !view || !Aspect(frame,requested) || !RenderAspect(projection,previous)) return false;
-    for(unsigned i=0;i<16;++i) if(!std::isfinite(view[i])) return false;
-    for(unsigned i: {0u,12u,13u,14u,16u,18u,26u}) if(!std::isfinite(camera[i])) return false;
-    if(viewX!=Bits(view[12]) || projectionX!=Bits(projection[0])) return false;
+    if (!camera || !view || !Aspect(frame,requested) || !RenderAspect(projection,previous)) return teardown;
+    for(unsigned i=0;i<16;++i) if(!std::isfinite(view[i])) return teardown;
+    for(unsigned i: {0u,12u,13u,14u,16u,18u,26u}) if(!std::isfinite(camera[i])) return teardown;
+    if(viewX!=Bits(view[12]) || projectionX!=Bits(projection[0])) return teardown;
     // Keep an unchanged epoch bit-identical, including original float rounding.
     if(std::fabs(requested-previous)<=0.000001*requested) return true;
     const float horizontal=(1.0f/static_cast<float>(requested))*projection[5];
-    if(!std::isfinite(horizontal) || horizontal<=0) return false;
+    if(!std::isfinite(horizontal) || horizontal<=0) return teardown;
     float translation=view[12];
     bool parallel=true;
     for(unsigned i=0;i<16;++i) if(i!=12 && i!=13 && i!=14)
         parallel &= view[i]==(i==0 || i==5 || i==10 || i==15 ? 1.f : 0.f);
     const bool leftBounds=((stage==1 && camera[16]==-10) || (stage==8 && camera[16]==-90)) && camera[18]==5000 ||
-        stage==4 && camera[16]==0 && camera[18]==2000;
+        (stage==4 && camera[16]==0 || stage==2 && camera[16]==-180) && camera[18]==2000;
     if(parallel && leftBounds && camera[12]==180 && camera[13]==30 && camera[26]==90 &&
             (camera[14]==480 || camera[14]==320) &&
             camera[0]>=camera[16]+camera[26]-.001 && camera[0]<=camera[18]-camera[26]+.001) {
@@ -261,7 +270,7 @@ template<class Frame> inline bool PausedUpload(const Frame &frame, unsigned stag
             return std::max(0.0,double(camera[16])+camera[26]+half*(aspect/NativeAspect-1)-camera[0]);
         };
         translation=static_cast<float>(double(translation)+shift(previous)-shift(requested));
-        if(!std::isfinite(translation)) return false;
+        if(!std::isfinite(translation)) return teardown;
     }
     viewX=Bits(translation);projectionX=Bits(horizontal);
     return true;
@@ -276,6 +285,9 @@ inline bool PauseOriginalCode(const std::array<std::uint32_t, 5> &words) {
     return words == std::array<std::uint32_t, 5>{
         0xa2050010u,0x0e20a761u,0x90850000u,0xa6240008u,0xa6240018u,
     };
+}
+inline bool EscapeOriginalCode(const std::array<std::uint32_t,4> &words) {
+    return words==std::array<std::uint32_t,4>{0x3405000bu,0xa0850010u,0x0e20836eu,0x24847840u};
 }
 inline bool HudOriginalCode(const std::array<std::uint32_t, 4> &words) {
     return words == std::array<std::uint32_t, 4>{
@@ -659,6 +671,98 @@ template<class Frame> inline bool LaunchSky(const Frame &frame, unsigned stage, 
     if(consumedAspect) *consumedAspect=aspect;
     return true;
 }
+// Sting's three far forest/sky sheets end at the original left border.
+// Their neighboring source tiles repeat the same atlas bands. Extend only
+// captured outer vertices in X/U together, retaining native texel scale and
+// phase. The foreground camera retains X's original physical-left margin.
+inline bool StingBackdropLeft(const std::uint8_t *v) {
+    static constexpr std::uint32_t facts[][6]={
+        {0x01a50001u,0x0000f555u,0x7fff0000u,0xc4115000u,0x4386e000u,0xc439a000u},
+        {0x01ff0001u,0x0000f999u,0x7fff0000u,0xc4115000u,0xc2ad0000u,0xc439a000u},
+        {0x01920001u,0x0000f7fdu,0x7fff0000u,0xc4115000u,0x43b2e000u,0xc439a000u},
+        {0x01ff0000u,0x0000ffffu,0x7fff0000u,0xc4960000u,0xc2bc2000u,0xc4898000u},
+        {0x01810000u,0x0000ffffu,0x7fff0000u,0xc4960000u,0x446a4c00u,0xc4898000u},
+        {0x01a1007fu,0x00008555u,0x7fff0000u,0xc4115000u,0x43912000u,0xc47a0000u},
+        {0x01ff007fu,0x00008999u,0x7fff0000u,0xc4115000u,0xc2918000u,0xc47a0000u},
+        {0x01a10040u,0x00008555u,0x7fff0000u,0xc4115000u,0x43912000u,0xc47a0000u},
+        {0x01920040u,0x00008fffu,0x7fff0000u,0xc4115000u,0x43b64000u,0xc47a0000u},
+    };
+    for(const auto &fact:facts) {
+        bool same=true;for(unsigned j=0;j<6;++j)same &= LE32(v+j*4)==fact[j];
+        if(same)return true;
+    }
+    return false;
+}
+inline bool StingBackdropPotential(const std::uint8_t *v) {
+    const float x=Float(LE32(v+12)),z=Float(LE32(v+20));
+    return (x==-581.25f && (z==-742.5f || z==-1000.f)) || (x==-1200.f && z==-1100.f);
+}
+template<class Frame> inline bool StingBackdrop(const Frame &frame,unsigned stage,const DialogueMaterial &m,
+        unsigned wrap,unsigned texgen,std::uint32_t vertexType,int sourceStride,const std::uint8_t *source,int count,
+        std::uint8_t *decoded,int stride,int positionOffset,int uvOffset,unsigned uvFormat,
+        const float *world,const float *view,const float *projection,double *consumedAspect=nullptr) {
+    if(!Active(frame) || (stage&255u)!=2 || (vertexType&0xffffffu)!=0x1dau || sourceStride!=24 ||
+            !source || count<2 || !m.textured || m.format!=5 || m.size!=0x707 || m.bufferWidth!=128 ||
+            m.mode!=1 || m.clut!=0xff03 || m.scissor1!=0 || m.scissor2!=0x43ddf || wrap!=0 || texgen!=0)return true;
+    if(count>65536)return false;
+    int first=-1;
+    for(int i=0;i<count;++i)if(StingBackdropPotential(source+i*24)) {
+        if(!StingBackdropLeft(source+i*24))return true; // unknown authored variant: atomic no-op
+        if(first<0)first=i;
+    }
+    if(first<0)return true;
+    if(!world || !view || !decoded || stride<20 || positionOffset<0 || positionOffset>stride-12 ||
+            uvOffset<0 || uvOffset>stride-8 || uvFormat!=2 ||
+            !(uvOffset+8<=positionOffset || positionOffset+12<=uvOffset))return false;
+    bool parallel=true;
+    for(unsigned i=0;i<12;++i) {
+        if(!std::isfinite(world[i]) || !std::isfinite(view[i]))return false;
+        if(i<9)parallel &= world[i]==(i==0 || i==4 || i==8?1.f:0.f) && world[i]==view[i];
+    }
+    if(!parallel)return true;
+    double requested,aspect;
+    if(!Aspect(frame,requested) || !RenderAspect(projection,aspect))return false;
+    float u0;std::memcpy(&u0,decoded+first*stride+uvOffset,4);
+    if(!std::isfinite(u0))return false;
+    const unsigned rawU0=LE16(source+first*24);double uScale=0;bool haveScale=false;
+    for(int i=0;i<count;++i)if(LE16(source+i*24)!=rawU0) {
+        float u;std::memcpy(&u,decoded+i*stride+uvOffset,4);
+        if(!std::isfinite(u))continue;
+        uScale=(double(u)-u0)/(int(LE16(source+i*24))-int(rawU0));haveScale=true;break;
+    }
+    if(!haveScale)return true;
+    const double center=double(world[9])+view[9],cameraZ=double(world[11])+view[11];
+    const auto outputs=[&](int i,float &x,float &u) {
+        const auto *v=source+i*24;const float oldX=Float(LE32(v+12)),z=Float(LE32(v+20));
+        const double depth=-double(z)-cameraZ;
+        if(depth<=0)return false;
+        x=float(std::min(double(oldX),-center-depth/projection[0]-.05));
+        float oldU;std::memcpy(&oldU,decoded+i*stride+uvOffset,4);
+        const double slope=z==-1100.f?128.0/(double(Float(0xc38daaaau))-(-1200.0)):
+            (z==-742.5f?63.0:-63.0)/137.5;
+        u=float(double(oldU)+(double(x)-oldX)*slope*uScale);
+        return std::isfinite(x) && std::isfinite(u);
+    };
+    // Validate all admitted edges before any write, including merged batches.
+    for(int i=0;i<count;++i)if(StingBackdropLeft(source+i*24)) {
+        float uv[2];std::memcpy(uv,decoded+i*stride+uvOffset,8);
+        if(!std::isfinite(uv[0]) || !std::isfinite(uv[1]))return false;
+        const double expected=u0+(int(LE16(source+i*24))-int(rawU0))*uScale;
+        if(std::fabs(double(uv[0])-expected)>0.000001*(1+std::fabs(expected)))return true;
+        for(unsigned j=0;j<3;++j) {
+            float actual;std::memcpy(&actual,decoded+i*stride+positionOffset+j*4,4);
+            if(actual!=Float(LE32(source+i*24+12+j*4)))return false;
+        }
+        float x,u;if(!outputs(i,x,u))return false;
+    }
+    if(aspect!=NativeAspect)for(int i=0;i<count;++i)if(StingBackdropLeft(source+i*24)) {
+        float x,u;outputs(i,x,u);std::memcpy(decoded+i*stride+positionOffset,&x,4);
+        std::memcpy(decoded+i*stride+uvOffset,&u,4);
+    }
+    if(consumedAspect)*consumedAspect=aspect;
+    return true;
+}
+
 // The reached Storm sky gradient samples one fixed texel (70,440). Its
 // authored outer columns also need to span32:9; retain all inner geometry,
 // UVs, colors, normals and vertical/depth coordinates.
@@ -967,7 +1071,7 @@ template<class Frame> inline bool FrameUI(const Frame &frame, unsigned sceneStat
         std::uint8_t *decoded, int stride, int positionOffset, const float *projection,
         double *consumedAspect = nullptr, const DialogueMaterial *pauseMaterial = nullptr) {
     const bool hud = activePlayer && sceneState <= 12;
-    const bool pause = sceneState >= 4 && sceneState <= 7 && controllerState >= 1 && controllerState <= 3;
+    const bool pause = PausePresentation(sceneState,controllerState);
     if (!Active(frame) || (!hud && !pause) || (vertexType & 0x00ffffffu) != 0x80011eu ||
             sourceStride != 16 || count < 2 || !source)
         return true;
@@ -987,7 +1091,7 @@ template<class Frame> inline bool FrameUI(const Frame &frame, unsigned sceneStat
     }
     if (!foundHud && !foundPause) return true;
     double requested, aspect;
-    if (!Aspect(frame, requested) || !RenderAspect(projection, aspect)) return false;
+    if (!Aspect(frame, requested) || !RenderAspect(projection, aspect)) return sceneState==11 && controllerState==2;
     if ((foundHud && !hudCode) || (foundPause && !pauseCode) || (count & 1) || !decoded || stride < 12 || positionOffset < 0 ||
             positionOffset > stride - 12) return false;
     const double ratio = aspect / NativeAspect;

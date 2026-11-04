@@ -46,6 +46,9 @@ int main(int argc,char **argv) {
         auto x2=vx,p2=px;
         assert(PausedUpload(frame,4,5,2,camera.data(),view.data(),projection.data(),x2,p2));
         assert(x==x2 && p==p2);
+        x2=vx;p2=px;
+        assert(PausedUpload(frame,4,11,2,camera.data(),view.data(),projection.data(),x2,p2));
+        assert(x==x2 && p==p2); // The visible Escape fade consumes the same view.
         assert(view==inputView && projection==inputProjection && camera==inputCamera);
     }
     frame.aspect=2048./826;auto x=vx,p=px;
@@ -77,5 +80,13 @@ int main(int argc,char **argv) {
     auto rotated=view;rotated[0]=0;rotated[2]=1;rotated[8]=-1;rotated[10]=0;
     x=vx;p=px;
     assert(PausedUpload(frame,4,5,2,camera.data(),rotated.data(),projection.data(),x,p) && x==vx && p!=px);
+    // Scene11 persists after its world is destroyed. Loading/cleared/ortho
+    // layouts are safe no-ops, while existing scene4..7 guards still reject.
+    float cleared[16]={};x=vx;p=px;
+    assert(PausedUpload(frame,4,11,2,camera.data(),view.data(),cleared,x,p) && x==vx && p==px);
+    cleared[0]=cleared[5]=cleared[15]=1;
+    assert(PausedUpload(frame,4,11,2,camera.data(),view.data(),cleared,x,p) && x==vx && p==px);
+    assert(!PausedUpload(frame,4,5,2,camera.data(),view.data(),cleared,x,p) && x==vx && p==px);
+    assert(PausedUpload(frame,4,11,2,nullptr,nullptr,nullptr,x,p) && x==vx && p==px);
     return 0;
 }
