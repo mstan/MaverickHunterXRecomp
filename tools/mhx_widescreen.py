@@ -17,11 +17,30 @@ ADMISSION_HEADER = 'Core/MIPS/MhxImageAdmission.h'
 HEADERS = {HEADER: 'mhx_widescreen.h', ADMISSION_HEADER: 'mhx_image_admission.h',
            'Core/MIPS/MhxLoading.h': 'mhx_loading.h'}
 
+# Shared read-only entry predicate for the look-at and BOTH activation views.
+# No wall/guest timer or synthetic readiness flag replaces original player mode.
+_ENTRY_GATE = '''([]() {
+    const u32 stage=Memory::ReadUnchecked_U32(0x08a2784cu);
+    const u8 scene=Memory::ReadUnchecked_U8(0x08a27850u);
+    if(stage!=4u || scene>3) return false;
+    const u32 player=Memory::ReadUnchecked_U32(0x08a27a00u);
+    const bool present=Memory::IsRAMAddress(player) && Memory::IsValidRange(player,0xb4u);
+    const bool entry=MhxWidescreen::NativeEntry(stage,scene,present,
+        present?Memory::ReadUnchecked_U8(player+0x24u):0,
+        present?Memory::ReadUnchecked_U8(player+0x25u):0,
+        present?Memory::ReadUnchecked_U32(player+0xb0u):0);
+    if(entry && !MhxWidescreen::EntryOriginalCode({
+        Memory::ReadUnchecked_U32(0x08838ad4u),Memory::ReadUnchecked_U32(0x08838af8u),
+        Memory::ReadUnchecked_U32(0x08838afcu),Memory::ReadUnchecked_U32(0x088404f4u)}))
+        throw std::runtime_error("Incompatible MHX original entry state");
+    return entry;
+}())'''
+
 # Each hook follows the unchanged original effect and precedes normal PC/cycle
 # advancement. The original Before() still checks PC, live word and debugging.
 HOOKS = (
     (0x088060d4, 0x02202025, 'mips->r[4] = mips->r[17] | 0u;',
-     'if (MhxWidescreen::Active(PspllrMods::FrameView())) {\n'
+     'if (MhxWidescreen::Active(PspllrMods::FrameView()) && !@ENTRY_GATE@) {\n'
      'const u32 camera = mips->r[16], eye = mips->r[6], target = mips->r[7];\n'
      'if (!mips->inDelaySlot || mips->nextPC != 0x0897d3f8u || mips->r[31] != 0x088060d8u ||\n'
      '    Memory::ReadUnchecked_U32(0x088060d0u) != 0x0e25f4feu ||\n'
@@ -32,19 +51,30 @@ HOOKS = (
      'for (unsigned i=0;i<27;++i) c[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(camera+i*4));\n'
      'for (unsigned i=0;i<3;++i) {e[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(eye+i*4)); t[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(target+i*4));}\n'
      'const auto viewFrame=PspllrMods::FrameView();\n'
-     'const bool chillLeft=Memory::ReadUnchecked_U32(0x08a2784cu)==1u && c[16]==-10 && c[18]==5000 &&\n'
-     '    c[0]<=c[16]+c[26]*viewFrame.aspect/MhxWidescreen::NativeAspect;\n'
-     'if (chillLeft && !MhxWidescreen::BoundaryView(viewFrame,c,e,t))\n'
+     'const u32 stage=Memory::ReadUnchecked_U32(0x08a2784cu);\n'
+     'const double nativeHalf=stage==1u ? 90.0 : 180.0*MhxWidescreen::NativeAspect/3.7320508075688772;\n'
+     'const bool authoredLeft=(((stage==1u && c[16]==-10) || (stage==8u && c[16]==-90)) && c[18]==5000 ||\n'
+     '    stage==4u && c[16]==0 && c[18]==2000) && c[12]==180 && c[13]==30 && c[26]==90 &&\n'
+     '    c[0]<=c[16]+c[26]+nativeHalf*(viewFrame.aspect/MhxWidescreen::NativeAspect-1);\n'
+     'if (authoredLeft && !MhxWidescreen::BoundaryView(viewFrame,c,e,t,nativeHalf))\n'
      '    throw std::runtime_error("Incompatible MHX boundary view");\n'
      'Memory::WriteUnchecked_U32(MhxWidescreen::Bits(e[0]),eye);\n'
      'Memory::WriteUnchecked_U32(MhxWidescreen::Bits(t[0]),target);\n'
      '}'),
     (0x08806108, 0x4484c000, 'mips->fi[24] = mips->r[4];',
-     'if (!MhxWidescreen::ProjectionAspect(PspllrMods::FrameView(), mips->fi[24])) '
+     'const auto projectionFrame=PspllrMods::FrameView();\n'
+     'bool nativeReveal=false;\n'
+     'if (MhxWidescreen::Active(projectionFrame) && Memory::ReadUnchecked_U8(0x08a27850u)==9u) {\n'
+     'if (mips->r[16] != 0x08a27880u) throw std::runtime_error("Incompatible MHX projection camera");\n'
+     'float camera[27];\n'
+     'for (unsigned i=0;i<27;++i) camera[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(0x08a27880u+i*4));\n'
+     'nativeReveal=MhxWidescreen::NativeRevealCamera(9u,camera);\n'
+     '}\n'
+     'if (!MhxWidescreen::ProjectionAspect(projectionFrame, mips->fi[24], nativeReveal)) '
      'throw std::runtime_error("Incompatible MHX projection aspect");\n'
-     'PspllrMods::MarkWideScene();'),
+     'if (!nativeReveal) PspllrMods::MarkWideScene();'),
     (0x0880631c, 0x44056800, 'mips->r[5] = mips->fi[13];',
-     'if (MhxWidescreen::Active(PspllrMods::FrameView())) {\n'
+     'if (MhxWidescreen::Active(PspllrMods::FrameView()) && !@ENTRY_GATE@) {\n'
      'if (!mips->inDelaySlot || mips->nextPC != 0x08928658u || mips->r[31] != 0x08806320u ||\n'
      '    mips->space->ReadUnchecked_U32(0x08806318u) != 0x0e24a196u ||\n'
      '    !MhxWidescreen::FrustumWidth(PspllrMods::FrameView(), mips->r[5]))\n'
@@ -60,7 +90,8 @@ if (MhxWidescreen::Active(PspllrMods::FrameView())) {
     if (!Memory::IsRAMAddress(placement) || !Memory::IsValidRange(placement, 20))
         throw std::runtime_error("Incompatible MHX placement pointer");
     const u8 *record = Memory::GetPointerUnchecked(placement);
-    if (record[12] == 4 && record[13] == 0x80 && record[14] == 0) {
+    const bool nativeEntry=@ENTRY_GATE@;
+    if (nativeEntry || (record[12] == 4 && record[13] == 0x80 && record[14] == 0)) {
         const u32 matrix = mips->r[5], point = mips->r[29] + @POINT@;
         if (!Memory::IsRAMAddress(matrix) || !Memory::IsValidRange(matrix, 64) ||
             !Memory::IsRAMAddress(point) || !Memory::IsValidRange(point, 16) ||
@@ -74,7 +105,7 @@ if (MhxWidescreen::Active(PspllrMods::FrameView())) {
         for (unsigned i=0;i<4;++i) position[i] = MhxWidescreen::Float(Memory::ReadUnchecked_U32(point+i*4));
         if (!MhxWidescreen::BossActivation(PspllrMods::FrameView(), record,
                 MhxWidescreen::Float(Memory::ReadUnchecked_U32(0x08a278b8u)),
-                planes, position, mips->f[26], mips->r[4]))
+                planes, position, mips->f[26], mips->r[4], nativeEntry))
             throw std::runtime_error("Incompatible MHX boss activation planes");
     }
 }
@@ -82,6 +113,46 @@ if (MhxWidescreen::Active(PspllrMods::FrameView())) {
 HOOKS += tuple((pc, 0x308400f0, 'mips->r[4] = mips->r[4] & 0xF0u;',
                 _BOSS_ACTIVATION.replace('@POINT@', point))
                for pc, point in ((0x0881555c, '0x20u'), (0x08815614, '0x40u')))
+HOOKS = tuple((pc,word,original,body.replace('@ENTRY_GATE@',_ENTRY_GATE)) for pc,word,original,body in HOOKS)
+
+# The original renderer serializes frozen matrices into fresh GE commands even
+# while scene5 skips camera/AI updates. Replace only the temporary load operands;
+# all source matrices, previous cull planes and physical camera bytes stay intact.
+_PAUSED_UPLOAD = '''
+const auto pauseFrame=PspllrMods::FrameView();
+const unsigned scene=Memory::ReadUnchecked_U8(0x08a27850u);
+const unsigned controller=Memory::ReadUnchecked_U8(0x08a32870u);
+const u32 matrix=mips->r[17];
+if(MhxWidescreen::Active(pauseFrame) && scene>=4 && scene<=7 && controller>=1 && controller<=3 &&
+        (matrix==0x089ef690u || matrix==0x089f0c90u)) {
+    if(Memory::ReadUnchecked_U32(0x0897db34u)!=0x8e250030u ||
+            Memory::ReadUnchecked_U32(0x0897db38u)!=0x00052a02u ||
+            Memory::ReadUnchecked_U32(0x0897db7cu)!=0x8e250080u ||
+            Memory::ReadUnchecked_U32(0x0897db84u)!=0x00052a02u ||
+            !MhxWidescreen::PauseOriginalCode({
+                Memory::ReadUnchecked_U32(0x088211a0u),Memory::ReadUnchecked_U32(0x08821230u),
+                Memory::ReadUnchecked_U32(0x0882a5c8u),Memory::ReadUnchecked_U32(0x0882ee7cu),
+                Memory::ReadUnchecked_U32(0x0882ee94u)}))
+        throw std::runtime_error("Incompatible MHX paused matrix upload code");
+    float camera[27],view[16],projection[16];
+    for(unsigned i=0;i<27;++i) camera[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(0x08a27880u+i*4));
+    for(unsigned i=0;i<16;++i) {
+        view[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(matrix+i*4));
+        projection[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(matrix+0x80u+i*4));
+    }
+    u32 x=MhxWidescreen::Bits(view[12]),p=MhxWidescreen::Bits(projection[0]);
+    if(!MhxWidescreen::PausedUpload(pauseFrame,Memory::ReadUnchecked_U32(0x08a2784cu),scene,controller,
+            camera,view,projection,x,p))
+        throw std::runtime_error("Incompatible MHX paused matrix operands");
+    mips->r[5]=@OPERAND@;
+    @MARK@
+}
+'''
+HOOKS += tuple((pc,word,f'mips->r[5] = mips->space->ReadUnchecked_U32((mips->r[17] + {offset}u));',
+                _PAUSED_UPLOAD.replace('@OPERAND@',operand).replace('@MARK@',
+                    'PspllrMods::MarkWideScene();' if operand=='p' else ''))
+               for pc,word,offset,operand in ((0x0897db34,0x8e250030,'0x30','x'),
+                                             (0x0897db7c,0x8e250080,'0x80','p')))
 
 # Original HUD guest stores are admitted but remain byte-for-byte unchanged.
 # Their render-epoch X framing is applied only after actual vertex decoding.
@@ -293,11 +364,38 @@ if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
                     std::to_string(gstate.viewMatrix[11]));
             if (mhxConsumedAspect > 0) PspllrMods::SetSceneAspect(mhxConsumedAspect, true);
             double mhxSkyAspect = 0;
+            if (!MhxWidescreen::SparkBackdrop(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
+                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
+                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
+                throw std::runtime_error("Incompatible MHX Spark background plane");
+            if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
+            mhxSkyAspect = 0;
             if (!MhxWidescreen::ChillSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
                     dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
                     gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
                 throw std::runtime_error("Incompatible MHX Chill sky gradient");
             if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
+            mhxSkyAspect = 0;
+            if (!MhxWidescreen::LaunchSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
+                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
+                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
+                throw std::runtime_error("Incompatible MHX Launch sky layer");
+            if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
+            double mhxStormSkyAspect = 0;
+            if (!MhxWidescreen::StormSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
+                    gstate.texmapmode & 0xffffffu, dec->VertexType(), dec->VertexSize(), startPos, count,
+                    decodedPos, stride, dec->GetDecVtxFmt().posoff, gstate.worldMatrix, gstate.viewMatrix,
+                    gstate.projMatrix, &mhxStormSkyAspect))
+                throw std::runtime_error("Incompatible MHX Storm sky gradient");
+            if (mhxStormSkyAspect > 0) PspllrMods::SetSceneAspect(mhxStormSkyAspect, true);
+            double mhxCloudAspect = 0;
+            if (!MhxWidescreen::StormClouds(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
+                    gstate.texwrap & 0xffffffu, gstate.texmapmode & 0xffffffu,
+                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
+                    dec->GetDecVtxFmt().posoff, dec->GetDecVtxFmt().uvoff, dec->GetDecVtxFmt().uvfmt,
+                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxCloudAspect))
+                throw std::runtime_error("Incompatible MHX Storm cloud plate");
+            if (mhxCloudAspect > 0) PspllrMods::SetSceneAspect(mhxCloudAspect, true);
             double mhxWarningAspect = 0;
             if (!MhxWidescreen::WarningFlash(mhxFrame, mhxMaterial, dec->VertexType(),
                     dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
@@ -328,7 +426,7 @@ if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
                         mhxHudBatch && @HUD_WORDS@,
                         mhxPauseDomain && @PAUSE_WORDS@,
                         dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
-                        dec->GetDecVtxFmt().posoff, gstate.projMatrix, &mhxUIConsumedAspect))
+                        dec->GetDecVtxFmt().posoff, gstate.projMatrix, &mhxUIConsumedAspect, &mhxMaterial))
                     throw std::runtime_error("Incompatible MHX HUD/pause UI geometry/code");
                 if (mhxUIConsumedAspect > 0)
                     PspllrMods::SetSceneAspect(mhxUIConsumedAspect, mhxDialogueHandled && mhxStaticBriefing);

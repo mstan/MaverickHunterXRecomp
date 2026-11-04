@@ -198,6 +198,15 @@ int main() {
     }
     // Similar atlas regions/geometry/colors remain ordinary proportional UI.
     assert(PauseVeilPair(veil.data()));
+    // Reached opening fade uses 0x2dffffff, not opaque white. Every alpha
+    // phase must cover the margins while retaining its original color bytes.
+    for (unsigned alpha=0;alpha<256;++alpha) {
+        for (int pair=0;pair<24;++pair) veil[pair*32+23]=std::uint8_t(alpha);
+        auto out=veilBefore;
+        assert(veilApply(out));
+        for (int i=0;i<48;++i) assert(X(out,i)==X(veilBefore,i));
+    }
+    veil=veilSource;
     for (int offset:{0,2,16,18,20,8,10,24,26,12,28}) {
         auto other=veil; other[offset]^=1;
         assert(!PauseVeilPair(other.data()));

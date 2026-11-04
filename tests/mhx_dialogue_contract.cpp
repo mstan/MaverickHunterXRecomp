@@ -43,6 +43,22 @@ int main(int argc,char **argv) {
                 assert(who?std::max(a,b)==480:std::min(a,b)==0);
             }
             assert(raw==captured);
+            if(kind) {
+                // Reached "Sigma's" apostrophe: atlas (112,0)..(128,16),
+                // first-line Y=223. Compare its spacing with a baseline cell;
+                // the raised glyph must receive the SAME horizontal layout.
+                auto raised=captured;
+                auto word=[&](int at,unsigned value) {raised[at]=value&255;raised[at+1]=value>>8;};
+                word(0,112);word(2,0);word(16,128);word(18,16);
+                word(10,223);word(26,239);
+                auto d=decode(raised);const auto original=d;
+                assert(DialogueUI(frame,false,material,0x80011e,16,raised.data(),2,d.data(),32,16,
+                    projection.data(),handled) && handled);
+                for(int i=0;i<2;++i) {
+                    assert(std::fabs(xpos(d,i)-xpos(decoded,i))<.0001);
+                    for(int j=0;j<32;++j) if(j<16 || j>=20) assert(d[i*32+j]==original[i*32+j]);
+                }
+            }
             // Reached Alia briefing: scene9 has no player/live 3D scene.
             // Its freshly redrawn through-mode art must not inherit the last
             // gameplay projection when the selected aspect changes.

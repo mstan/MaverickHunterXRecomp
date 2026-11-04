@@ -46,6 +46,13 @@ int main(int argc,char **argv) {
     assert(MhxWidescreen::BossActivation(frame,nullptr,0,nullptr,nullptr,0,mask) && mask==0x40);
     frame.selection.widescreen=true;placement[13]=0x81;
     assert(MhxWidescreen::BossActivation(frame,placement.data(),0,nullptr,nullptr,0,mask) && mask==0x40);
+    // Ordinary actors keep wide activation in play, but entry uses the same
+    // authored native predicate as the boss. No success/activation flag changes.
+    placement[13]=0x17;mask=reference(wide,point,radius);
+    assert(MhxWidescreen::BossActivation(frame,placement.data(),width,wide,point,radius,mask) && mask==0);
+    assert(MhxWidescreen::BossActivation(frame,placement.data(),width,wide,point,radius,mask,true));
+    assert(mask==reference(native,point,radius));
+    mask=0x40;
     placement[13]=0x80;std::array<float,16> invalid{};
     assert(!MhxWidescreen::BossActivation(frame,placement.data(),width,invalid.data(),point,radius,mask) && mask==0x40);
     assert(!MhxWidescreen::BossActivation(frame,placement.data(),123,wide,point,radius,mask) && mask==0x40);

@@ -9,7 +9,7 @@ struct Frame {
     double aspect=MhxWidescreen::NativeAspect;
 };
 int main(int argc,char **argv) {
-    assert(argc==3);std::array<float,57> camera{};std::array<float,9> view{};
+    assert(argc==3);std::array<float,27> camera{};std::array<float,9> view{};
     std::ifstream c(argv[1],std::ios::binary),v(argv[2],std::ios::binary);
     assert(c && v);c.read(reinterpret_cast<char*>(camera.data()),sizeof(camera));
     v.read(reinterpret_cast<char*>(view.data()),sizeof(view));
@@ -40,4 +40,17 @@ int main(int argc,char **argv) {
     assert(MhxWidescreen::BoundaryView(frame,camera.data(),view.data(),view.data()+3) && view==originalView);
     frame.selection.widescreen=true;camera[0]=0;view=originalView;
     assert(MhxWidescreen::BoundaryView(frame,camera.data(),view.data(),view.data()+3) && view==originalView);
+    // Spark/Launch preserve the SAME native left-edge pixel margin, including
+    // at the physical player limit. A farther background-camera clamp must
+    // not push X out of view; their background layers are handled separately.
+    const double visibleHalf=180*MhxWidescreen::NativeAspect/3.7320508075688772;
+    for(float left:{-90.f,0.f}) for(double aspect:{MhxWidescreen::NativeAspect,2048.0/826,32.0/9}) {
+        camera=originalCamera;camera[16]=left;camera[0]=left+90;
+        view=originalView;view[0]=view[3]=camera[0];frame.aspect=aspect;
+        const auto physical=camera;
+        assert(MhxWidescreen::BoundaryView(frame,camera.data(),view.data(),view.data()+3,visibleHalf));
+        const double originalLeft=physical[0]-visibleHalf;
+        assert(std::fabs(view[0]-visibleHalf*aspect/MhxWidescreen::NativeAspect-originalLeft)<.00002);
+        assert(camera==physical);
+    }
 }

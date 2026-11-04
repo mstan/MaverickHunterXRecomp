@@ -16,6 +16,29 @@ int main() {
     std::uint32_t projection = 0x7fc00001u;
     assert(ProjectionAspect(frame, projection) && projection == 0x7fc00001u);
     frame.selection.widescreen = true;
+    // Original boss-reveal origin camera, reached at08806108. Its finite
+    // effect remains native, including the actual projection: merely keeping
+    // a native final copy would compress an inherited wide projection.
+    std::array<float,27> reveal{};
+    reveal[12]=180;reveal[13]=30;reveal[14]=480;reveal[15]=10;
+    for(unsigned i=16;i<24;++i) reveal[i]=i%4<2?-30000.f:30000.f;
+    assert(NativeRevealCamera(9,reveal.data()));
+    // Actual second update occurs9guest-microseconds later with+3C=0.
+    // Rejecting this variant would overwrite the first native projection.
+    reveal[15]=0;assert(NativeRevealCamera(9,reveal.data()));reveal[15]=10;
+    for(unsigned state=0;state<=12;++state)
+        if(state!=9) assert(!NativeRevealCamera(state,reveal.data()));
+    for(unsigned index: {0u,1u,2u,3u,4u,5u,6u,12u,13u,14u,15u,16u,17u,18u,19u,20u,21u,22u,23u}) {
+        auto other=reveal;other[index]+=1;
+        assert(!NativeRevealCamera(9,other.data()));
+    }
+    assert(!NativeRevealCamera(9,nullptr));
+    for(double aspect: {NativeAspect,2048.0/826,MaximumAspect}) {
+        frame.aspect=aspect;projection=NativeAspectBits;
+        assert(ProjectionAspect(frame,projection,true) && projection==NativeAspectBits);
+    }
+    projection=Bits(4.f);
+    assert(!ProjectionAspect(frame,projection,true) && projection==Bits(4.f));
     for (double aspect : {NativeAspect, 16.0/9.0, 21.0/9.0, 32.0/9.0}) {
         frame.aspect = aspect; projection = NativeAspectBits;
         assert(ProjectionAspect(frame, projection));
