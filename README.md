@@ -12,11 +12,18 @@ native PSP480x272 with enhancements off. Enabling widescreen initially chooses
 survive restarts. Title-owned projection, authored world coverage, activation/
 culling and HUD/pause hooks are documented in [src/mods/README.md](src/mods/README.md).
 
-`psprecomp.pin` identifies engine implementation83559388e83268405e8905195fc441ef1a5fd2cd.
+`psprecomp.pin` identifies the current engine implementation source.
 `game.toml` locks the exact qualified MHX10 executable,87 frozen sources, AOT,
 Build.cmd and corresponding-source identity. Later metadata commits do not
 silently change the qualified runtime origin. The immutable earlier stand-up
 remains available at `standup-source56`.
+
+Current feature-branch UI feedback adds a visible named-controller chooser with
+direct SDL DualSense gameplay input, an always-resizable window and the pinned
+US cover in assets. The Source59 owner preview preserves the existing saved
+IR/SSAA/Fit and native-save profile. Physical controller feel remains human
+validation. The exact qualified Source58 source/archive locks below remain the
+earlier immutable checkpoint; this preview is not a new packaged release.
 
 ## Obtain and verify the private candidate
 
@@ -87,7 +94,8 @@ and runUntil are outside the replay contract. Keep captures private.
 
 ## Repository boundary
 
-Only reviewed text metadata, title hooks, tools and tests belong here. No game/
+Reviewed text metadata, title hooks, tools/tests and the one hash-pinned cover
+asset in [assets/README.md](assets/README.md) belong here. No game/
 firmware images, generated AOT, private inputs, executables, saves or recordings
 are committed. The exact allowlist audits worktree and staged bytes:
 

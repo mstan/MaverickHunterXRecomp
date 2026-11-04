@@ -1,3 +1,2 @@
-# Engine implementation source; later metadata commits do not change this origin.
-sha = 83559388e83268405e8905195fc441ef1a5fd2cd
-# Exact qualified executable and source bundle are locked in game.toml.
+# Current engine implementation source; qualified Source58 binary origin remains in game.toml.
+sha = 858717731ab8235a38a1f3fdff5d536bbefb86e5

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Fail closed unless the thin game repository contains only reviewed text."""
+"""Fail closed unless the thin game repository contains only reviewed source and pinned artwork."""
 
 from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -20,6 +21,8 @@ ALLOWED_FILES = frozenset(
         "CMakeLists.txt",
         "README.md",
         "game.toml",
+        "assets/README.md",
+        "assets/boxart.jpg",
         "mods/preloaded/packages/mhx.enhancement.widescreen/1.0.0/manifest.toml",
         "psprecomp.pin",
         "seeds/README.md",
@@ -37,6 +40,7 @@ ALLOWED_FILES = frozenset(
         "tools/mhx_widescreen.py",
     }
 )
+REVIEWED_ARTWORK = {"assets/boxart.jpg": (96252, "1dcaabefae73dcedb6ce0d0b8cd9faee1c47d67b47dac758e0f732d8226e8381")}
 MAX_TEXT_SIZE = 256 * 1024
 WINDOWS_ABSOLUTE = re.compile(r"^[A-Za-z]:[\\/]")
 BINARY_PREFIXES = (b"CISO", b"\x7fELF", b"\0PBP", b"PK\x03\x04")
@@ -118,6 +122,15 @@ def _paths(output: bytes) -> set[str]:
     }
 
 
+def _validate_payload(path: str, data: bytes, source: str) -> None:
+    if path in REVIEWED_ARTWORK:
+        size, digest = REVIEWED_ARTWORK[path]
+        if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+            raise PurityError(f"{source} {path} reviewed artwork identity mismatch")
+        return
+    _validate_text(path, data, source)
+
+
 def _validate_text(path: str, data: bytes, source: str) -> None:
     if len(data) > MAX_TEXT_SIZE:
         raise PurityError(f"{source} {path} exceeds the {MAX_TEXT_SIZE}-byte text limit")
@@ -196,10 +209,10 @@ def audit(root: Path) -> None:
         worktree_path = root / relative
         if worktree_path.is_symlink() or not worktree_path.is_file():
             raise PurityError(f"worktree entry {relative} is not a non-symlink regular file")
-        _validate_text(relative, worktree_path.read_bytes(), "worktree")
+        _validate_payload(relative, worktree_path.read_bytes(), "worktree")
         if relative in tracked:
             index_data = _git(root, "show", f":{relative}")
-            _validate_text(relative, index_data, "index")
+            _validate_payload(relative, index_data, "index")
 
 
 def main() -> int:
