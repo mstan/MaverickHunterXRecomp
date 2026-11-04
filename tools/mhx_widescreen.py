@@ -378,6 +378,12 @@ if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
                 throw std::runtime_error("Incompatible MHX Chill sky gradient");
             if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
             mhxSkyAspect = 0;
+            if (!MhxWidescreen::BoomerSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
+                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
+                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
+                throw std::runtime_error("Incompatible MHX Kuwanger far sheet");
+            if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
+            mhxSkyAspect = 0;
             if (!MhxWidescreen::LaunchSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
                     dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
                     gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))

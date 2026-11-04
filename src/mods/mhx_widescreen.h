@@ -351,6 +351,139 @@ template<class Frame> inline bool SparkBackdrop(const Frame &frame, unsigned sta
     if(consumedAspect) *consumedAspect=aspect;
     return true;
 }
+// Kuwanger's complete outdoor far sheet: fifteen100-unit rows, all atZ-136.
+// The source alternates strip direction and splits its last row into two quads.
+// These per-row UV/left-column facts distinguish it from the same atlas's city
+// and mechanical meshes. Only the right outer column is extended; the owner
+// permits stretching its outer cloud art. Inner/left/UV/Y/Z stay original.
+inline bool BoomerSkyPotential(const std::uint8_t *v) {
+    const float x=Float(LE32(v+12));
+    return LE16(v+4)==0xffff && LE16(v+6)==0 && LE16(v+8)==0 && LE16(v+10)==32767 &&
+        Float(LE32(v+20))==-136 && (x==860 || x==870 || x==880 || x==1010 || x==1150);
+}
+inline bool BoomerSkyGroup(const std::uint8_t *source,int count) {
+    if(!source || (count!=4 && count!=6)) return false;
+    if(count==4) {
+        // Last row uses two ROW-major quads, with U1/64 on each half.
+        // Its fixed V427 samples a flat row; retain that original mapping.
+        const float firstX=Float(LE32(source+12));
+        if(firstX!=1150 && firstX!=1010) return false;
+        const float secondX=firstX==1150?1010.f:860.f;
+        for(int i=0;i<4;++i) {
+            const auto *v=source+i*24;
+            if(!BoomerSkyPotential(v) || LE16(v)!=(i%2?64:1) || LE16(v+2)!=427 ||
+                    Float(LE32(v+12))!=(i%2?secondX:firstX) ||
+                    Float(LE32(v+16))!=(i<2?3560.f:3460.f)) return false;
+        }
+        return true;
+    }
+    const float a=Float(LE32(source+16)),b=Float(LE32(source+24+16));
+    const float bottom=std::min(a,b);
+    if(std::fabs(a-b)!=100 || bottom<2060 || bottom>3460 || std::fmod(bottom-2060,100)!=0) return false;
+    const unsigned row=unsigned((bottom-2060)/100);
+    constexpr unsigned facts[15][4]={
+        {463,427,880,880},{427,427,880,880},{511,465,880,870},
+        {427,427,870,870},{511,465,870,870},{511,465,870,870},
+        {427,427,870,870},{511,465,870,870},{511,465,870,870},
+        {427,427,870,870},{511,465,870,860},{511,465,860,860},
+        {427,463,860,860},{463,427,860,860},{427,427,860,860},
+    };
+    if(row==14) return false;
+    const int first=LE16(source),last=LE16(source+(count-2)*24);
+    if(count==6 && !((first==1 && last==127) || (first==127 && last==1))) return false;
+    const int step=last>first?63:-63;
+    for(int i=0;i<count;++i) {
+        const auto *v=source+i*24;const bool lower=Float(LE32(v+16))==bottom;
+        const unsigned u=unsigned(first+(i/2)*step);
+        const float x=u==1?float(facts[row][lower?2:3]):u==64?1010.f:1150.f;
+        if(!BoomerSkyPotential(v) || LE16(v)!=u || LE16(v+2)!=facts[row][lower?0:1] ||
+                Float(LE32(v+12))!=x || Float(LE32(v+16))!=(i%2==0?a:b)) return false;
+    }
+    return true;
+}
+inline bool BoomerCityPotential(const std::uint8_t *v) {
+    const float x=Float(LE32(v+12));
+    return LE16(v+4)==0xffff && LE16(v+6)==0 && LE16(v+8)==0 && LE16(v+10)==32767 &&
+        Float(LE32(v+20))==-125 && (x==880 || x==967.6666870117188f || x==1010 || x==1150);
+}
+// The lower city/fog component has four connected primitives atZ-125.
+// Its native right edge exposes the far sheet's bottom in a wide view; extend
+// the same outer X column at its own depth, keeping every authored UV/Y/Z.
+inline bool BoomerCityGroup(const std::uint8_t *source,int count) {
+    if(!source || (count!=4 && count!=8)) return false;
+    struct Vertex {unsigned u,v;float x,y;};
+    constexpr Vertex lower[]={
+        {121,511,1150,1972},{121,447,1150,2060},{1,511,1010,1972},{1,447,1010,2060},
+        {42,511,967.6666870117188f,1972},{42,447,967.6666870117188f,2060},{121,511,880,1972},{121,447,880,2060},
+    };
+    constexpr Vertex left[]={
+        {121,385,880,2132},{121,447,880,2060},{42,385,967.6666870117188f,2132},{42,447,967.6666870117188f,2060},
+    };
+    constexpr Vertex right[]={
+        {1,385,1010,2132},{121,385,1150,2132},{1,447,1010,2060},{121,447,1150,2060},
+    };
+    constexpr Vertex middle[]={
+        {65,425,967.6666870117188f,2132},{65,385,1010,2132},{127,425,967.6666870117188f,2060},{127,385,1010,2060},
+    };
+    const auto matches=[&](const Vertex *expected) {
+        for(int i=0;i<count;++i) {
+            const auto *v=source+i*24;const auto &e=expected[i];
+            if(!BoomerCityPotential(v) || LE16(v)!=e.u || LE16(v+2)!=e.v ||
+                    Float(LE32(v+12))!=e.x || Float(LE32(v+16))!=e.y) return false;
+        }
+        return true;
+    };
+    return count==8?matches(lower):matches(left) || matches(right) || matches(middle);
+}
+template<class Frame> inline bool BoomerSky(const Frame &frame,unsigned stage,const DialogueMaterial &m,
+        std::uint32_t vertexType,int sourceStride,const std::uint8_t *source,int count,
+        std::uint8_t *decoded,int stride,int positionOffset,const float *world,const float *view,
+        const float *projection,double *consumedAspect=nullptr) {
+    if(!Active(frame) || stage!=6 || (vertexType&0xffffffu)!=0x1dau || sourceStride!=24 || count<1 ||
+            count>65536 || !source || !m.textured || m.format!=5 || m.size!=0x707 || m.bufferWidth!=128 ||
+            m.mode!=1 || m.clut!=0xff03 || m.scissor1!=0 || m.scissor2!=0x43ddf) return true;
+    const auto group=[&](int i) {return i<=count-8 && BoomerCityGroup(source+i*24,8)?8:
+        i<=count-6 && BoomerSkyGroup(source+i*24,6)?6:
+        i<=count-4 && (BoomerSkyGroup(source+i*24,4) || BoomerCityGroup(source+i*24,4))?4:0;};
+    bool found=false;
+    for(int i=0;i<count;) {
+        if(const int n=group(i)) {found=true;i+=n;}
+        else {if(BoomerSkyPotential(source+i*24) || BoomerCityPotential(source+i*24)) return true;++i;}
+    }
+    double requested,aspect;
+    if(!found || !world || !view || !Aspect(frame,requested) || !RenderAspect(projection,aspect) ||
+            !decoded || stride<12 || positionOffset<0 || positionOffset>stride-12) return true;
+    for(unsigned i=0;i<12;++i) {
+        const float identity=i==0 || i==4 || i==8?1.f:0.f;
+        if(world[i]!=identity || (i<9 && view[i]!=identity) || !std::isfinite(view[i])) return true;
+    }
+    const double depth=-double(view[11])+136,cityDepth=-double(view[11])+125;
+    if(depth<=0 || cityDepth<=0 || -view[9]<860 || -view[9]>1150) return true;
+    const float right=float(std::max(1150.,-double(view[9])+depth/projection[0]+.05));
+    const float cityRight=float(std::max(1150.,-double(view[9])+cityDepth/projection[0]+.05));
+    if(!std::isfinite(right) || !std::isfinite(cityRight)) return true;
+    // Validate every qualified primitive before touching any decoded storage.
+    // Unknown poses, partial primitives or decoder output are successful no-ops.
+    for(int i=0;i<count;) {
+        if(const int n=group(i)) {
+            for(int j=i;j<i+n;++j) for(int k=0;k<3;++k) {
+                float actual;std::memcpy(&actual,decoded+j*stride+positionOffset+k*4,4);
+                if(actual!=Float(LE32(source+j*24+12+k*4))) return true;
+            }
+            i+=n;
+        } else ++i;
+    }
+    if(aspect!=NativeAspect) for(int i=0;i<count;) {
+        if(const int n=group(i)) {
+            const float edge=Float(LE32(source+i*24+20))==-125?cityRight:right;
+            for(int j=i;j<i+n;++j) if(Float(LE32(source+j*24+12))==1150)
+                std::memcpy(decoded+j*stride+positionOffset,&edge,4);
+            i+=n;
+        } else ++i;
+    }
+    if(consumedAspect) *consumedAspect=aspect;
+    return true;
+}
 inline bool ChillSkyVertex(const std::uint8_t *v) {
     const float x=Float(LE32(v+12)),y=Float(LE32(v+16));
     if((x!=-260.f && x!=328.8711242675781f && x!=793.9464111328125f) ||
