@@ -69,7 +69,7 @@ def validate_identity(identity: dict, qualified: dict):
     if (exe.get("sha256"), exe.get("bytes")) != (qualified["executable_sha256"], qualified["executable_bytes"]):
         raise CheckpointError("qualified executable origin mismatch")
     selected = identity.get("selected_backends", {})
-    for key in ("cpu", "atrac", "movie", "model", "jit", "ir"):
+    for key in ("cpu", "atrac", "movie", "model", "jit", "ir", "loading", "image_digest"):
         if type(selected.get(key)) is not type(qualified[key]) or selected.get(key) != qualified[key]:
             raise CheckpointError(f"qualified backend mismatch: {key}")
     if selected.get("host") != "owned-win32-window" or selected.get("playtest_diagnostics") != "pspllr-playtest-diagnostics-v1":

@@ -14,11 +14,31 @@ AOT = 'Core/MIPS/NativeXmbAot.inl'
 ENTRY = 'headless/Headless.cpp'
 HEADER = 'Core/MIPS/MhxWidescreen.h'
 ADMISSION_HEADER = 'Core/MIPS/MhxImageAdmission.h'
-HEADERS = {HEADER: 'mhx_widescreen.h', ADMISSION_HEADER: 'mhx_image_admission.h'}
+HEADERS = {HEADER: 'mhx_widescreen.h', ADMISSION_HEADER: 'mhx_image_admission.h',
+           'Core/MIPS/MhxLoading.h': 'mhx_loading.h'}
 
 # Each hook follows the unchanged original effect and precedes normal PC/cycle
 # advancement. The original Before() still checks PC, live word and debugging.
 HOOKS = (
+    (0x088060d4, 0x02202025, 'mips->r[4] = mips->r[17] | 0u;',
+     'if (MhxWidescreen::Active(PspllrMods::FrameView())) {\n'
+     'const u32 camera = mips->r[16], eye = mips->r[6], target = mips->r[7];\n'
+     'if (!mips->inDelaySlot || mips->nextPC != 0x0897d3f8u || mips->r[31] != 0x088060d8u ||\n'
+     '    Memory::ReadUnchecked_U32(0x088060d0u) != 0x0e25f4feu ||\n'
+     '    camera != 0x08a27880u || eye != mips->r[29]+0x20u || target != eye+12u || mips->r[8] != eye+24u ||\n'
+     '    !Memory::IsValidRange(eye,36))\n'
+     '    throw std::runtime_error("Incompatible MHX view arguments");\n'
+     'float c[27],e[3],t[3];\n'
+     'for (unsigned i=0;i<27;++i) c[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(camera+i*4));\n'
+     'for (unsigned i=0;i<3;++i) {e[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(eye+i*4)); t[i]=MhxWidescreen::Float(Memory::ReadUnchecked_U32(target+i*4));}\n'
+     'const auto viewFrame=PspllrMods::FrameView();\n'
+     'const bool chillLeft=Memory::ReadUnchecked_U32(0x08a2784cu)==1u && c[16]==-10 && c[18]==5000 &&\n'
+     '    c[0]<=c[16]+c[26]*viewFrame.aspect/MhxWidescreen::NativeAspect;\n'
+     'if (chillLeft && !MhxWidescreen::BoundaryView(viewFrame,c,e,t))\n'
+     '    throw std::runtime_error("Incompatible MHX boundary view");\n'
+     'Memory::WriteUnchecked_U32(MhxWidescreen::Bits(e[0]),eye);\n'
+     'Memory::WriteUnchecked_U32(MhxWidescreen::Bits(t[0]),target);\n'
+     '}'),
     (0x08806108, 0x4484c000, 'mips->fi[24] = mips->r[4];',
      'if (!MhxWidescreen::ProjectionAspect(PspllrMods::FrameView(), mips->fi[24])) '
      'throw std::runtime_error("Incompatible MHX projection aspect");\n'
@@ -31,6 +51,37 @@ HOOKS = (
      '    throw std::runtime_error("Incompatible MHX cull-plane width");\n'
      '}'),
 )
+
+# Reconstruct the authored boss encounter predicate in both views; the actual
+# original factory, previous-view transition and success latch remain intact.
+_BOSS_ACTIVATION = '''
+if (MhxWidescreen::Active(PspllrMods::FrameView())) {
+    const u32 placement = mips->r[16];
+    if (!Memory::IsRAMAddress(placement) || !Memory::IsValidRange(placement, 20))
+        throw std::runtime_error("Incompatible MHX placement pointer");
+    const u8 *record = Memory::GetPointerUnchecked(placement);
+    if (record[12] == 4 && record[13] == 0x80 && record[14] == 0) {
+        const u32 matrix = mips->r[5], point = mips->r[29] + @POINT@;
+        if (!Memory::IsRAMAddress(matrix) || !Memory::IsValidRange(matrix, 64) ||
+            !Memory::IsRAMAddress(point) || !Memory::IsValidRange(point, 16) ||
+            Memory::ReadUnchecked_U32(0x08928684u) != 0x46166b42u ||
+            Memory::ReadUnchecked_U32(0x08926134u) != 0xe48c000cu ||
+            Memory::ReadUnchecked_U32(0x08926954u) != 0xd8a00000u ||
+            Memory::ReadUnchecked_U32(0x08926964u) != 0xf8800001u)
+            throw std::runtime_error("Incompatible MHX boss plane construction");
+        float planes[16], position[4];
+        for (unsigned i=0;i<16;++i) planes[i] = MhxWidescreen::Float(Memory::ReadUnchecked_U32(matrix+i*4));
+        for (unsigned i=0;i<4;++i) position[i] = MhxWidescreen::Float(Memory::ReadUnchecked_U32(point+i*4));
+        if (!MhxWidescreen::BossActivation(PspllrMods::FrameView(), record,
+                MhxWidescreen::Float(Memory::ReadUnchecked_U32(0x08a278b8u)),
+                planes, position, mips->f[26], mips->r[4]))
+            throw std::runtime_error("Incompatible MHX boss activation planes");
+    }
+}
+'''
+HOOKS += tuple((pc, 0x308400f0, 'mips->r[4] = mips->r[4] & 0xF0u;',
+                _BOSS_ACTIVATION.replace('@POINT@', point))
+               for pc, point in ((0x0881555c, '0x20u'), (0x08815614, '0x40u')))
 
 # Original HUD guest stores are admitted but remain byte-for-byte unchanged.
 # Their render-epoch X framing is applied only after actual vertex decoding.
@@ -56,7 +107,7 @@ PAUSE_WORDS = (
 )
 
 
-def apply(files, root=None):
+def apply(files, root=None, loading_backend=None):
     """Return bytes for the exact pinned AOT edits plus the title-owned header."""
     result = dict(files)
     text = result[AOT].decode('utf-8')
@@ -115,6 +166,74 @@ def apply(files, root=None):
                 'Before(mips,pc,word,false,checks,result)' not in block or \
                 'Data(mips,dataAddress,2,2)' not in block:
             raise ValueError(f'Changed MHX original HUD instruction {pc:08x}')
+    if loading_backend not in (None, 'native', 'reference'):
+        raise ValueError('Unsupported MHX loading counterpart')
+    if loading_backend:
+        text = text.replace('#include "Core/MIPS/MhxWidescreen.h"',
+                            '#include "Core/MIPS/MhxWidescreen.h"\n#include "Core/MIPS/MhxLoading.h"', 1)
+        words = (0x8e845244,0x8ec55250,0x00883021,0x30c60fff,0x00d13021,
+                 0x90c60000,0x00b14821,0xa2060000,0x24a50001,0xa1260000,
+                 0x25080001,0x26100001,0x00e8482a,0x1120fff4,0x30a50fff)
+        for i, word in enumerate(words):
+            pc=0x08929e84+i*4
+            start=text.index(f' L_{pc:x}: {{')
+            end=text.find('\n L_',start+1)
+            if f'const u32 pc={pc}u, word={word}u;' not in text[start:end]:
+                raise ValueError('Changed MHX LZSS loop')
+        label=' L_8929e84: {'
+        job=r'''
+// Bounded native LZSS work. Any debugger, timing, memory, alias or live-code
+// mismatch retains the original instructions below, including all faults.
+if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
+        !mips->inDelaySlot && !mips->IsMediaEngine() && mips->space->edramSize==0 &&
+        coreState==CORE_RUNNING_CPU && !block.endAfterNext && !block.skipNext && !block.continueAfterNext &&
+        mips->pc==0x08929e84u && mips->r[17]==0x08a343b0u &&
+        mips->r[20]==0x089e0000u && mips->r[22]==0x089e0000u && mips->r[8]==0 &&
+        mips->r[7]>=2 && mips->r[7]<=17) {
+    const u32 count=mips->r[7]+1u, dest=mips->r[16];
+    const int cycles=int(13u*count+2u);
+    static const u32 words[] = {@WORDS@};
+    static const bool unitCycles = @CYCLES@;
+    bool code=true;
+    for (unsigned i=0;i<15 && code;++i)
+        code=mips->space->ReadUnchecked_U32(0x08929e84u+i*4)==words[i];
+    const bool destination=dest>=0x08804000u && dest<=0x0a000000u-count &&
+        (dest+count<=0x089e5244u || dest>=0x089e5260u) &&
+        (dest+count<=0x08a343b0u || dest>=0x08a353b0u) &&
+        (dest+count<=0x08804000u || dest>=0x08a35a00u);
+    if (unitCycles && code && destination && mips->downcount>=cycles &&
+            Memory::IsValidRange(dest,count) && Memory::IsValidRange(0x08a343b0u,4096)) {
+        const u32 offset=mips->space->ReadUnchecked_U32(0x089e5244u);
+        const u32 position=mips->space->ReadUnchecked_U32(0x089e5250u);
+        if(offset<=4095 && position<=4095) {
+            MhxLoading::CopyMatch(mips->r,offset,position,
+                [&](u32 address){return mips->space->ReadUnchecked_U8(address);},
+                [&](u32 address,u32 value){W8(mips,address,value);});
+            mips->pc=0x08929ec0u;mips->nextPC=0x08929e8cu;
+            mips->downcount-=cycles;
+            block.numInstructions+=cycles;
+            ++MhxLoading::jobs;MhxLoading::bytes+=count;MhxLoading::instructions+=cycles;
+            result.executed=true;result.ended=true;
+            return result;
+        }
+    }
+}
+'''.replace('@WORDS@',','.join(hex(w)+'u' for w in words)).replace(
+            '@CYCLES@',' && '.join(f'cycleCache[{41787+i}]==1' for i in range(15)))
+        text=text.replace(label,label+job,1)
+        subscriber='Core/Debugger/WebSocket/CPUCoreSubscriber.cpp'
+        report=result[subscriber].decode('utf-8')
+        report=('#include <atomic>\n#include "Core/MIPS/MhxLoading.h"\n'
+                'namespace PspllrDigest { extern std::atomic<const char*> lastBackend; }\n'+report)
+        marker='        j.writeFloat("nativeCodeMisses",(double)NativeXmbAot::codeMisses);'
+        if report.count(marker)!=1:raise ValueError('Changed loading witness boundary')
+        report=report.replace(marker,marker+'''
+        j.writeString("mhxLoadingBackend",MhxLoading::Native?"native":"reference");
+        j.writeString("mhxImageHashBackend",PspllrDigest::lastBackend.load());
+        j.writeFloat("mhxLoadingJobs",(double)MhxLoading::jobs);
+        j.writeFloat("mhxLoadingBytes",(double)MhxLoading::bytes);
+        j.writeFloat("mhxLoadingInstructions",(double)MhxLoading::instructions);''',1)
+        result[subscriber]=report.encode('utf-8')
     result[AOT] = text.encode('utf-8')
     entry = result[ENTRY].decode('utf-8')
     include = '#include "Core/PspllrMods.h"'
@@ -157,6 +276,10 @@ def apply(files, root=None):
         raise ValueError('Changed actual vertex decode boundary')
     after = '''
             const auto mhxFrame = PspllrMods::FrameView();
+            const MhxWidescreen::DialogueMaterial mhxMaterial{
+                gstate.isTextureMapEnabled(), gstate.texformat & 15u, gstate.texsize[0] & 0xffffffu,
+                gstate.texbufwidth[0] & 0xffffu, gstate.texmode & 0xffffffu,
+                gstate.clutformat & 0xffffffu, gstate.scissor1 & 0xfffffu, gstate.scissor2 & 0xfffffu};
             double mhxConsumedAspect = 0;
             if (!MhxWidescreen::Background(mhxFrame, dec->VertexType(),
                     dec->VertexSize(), startPos, count, decodedPos, stride,
@@ -169,6 +292,18 @@ def apply(files, root=None):
                     std::to_string(gstate.viewMatrix[9]) + "," + std::to_string(gstate.viewMatrix[10]) + "," +
                     std::to_string(gstate.viewMatrix[11]));
             if (mhxConsumedAspect > 0) PspllrMods::SetSceneAspect(mhxConsumedAspect, true);
+            double mhxSkyAspect = 0;
+            if (!MhxWidescreen::ChillSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
+                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
+                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
+                throw std::runtime_error("Incompatible MHX Chill sky gradient");
+            if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
+            double mhxWarningAspect = 0;
+            if (!MhxWidescreen::WarningFlash(mhxFrame, mhxMaterial, dec->VertexType(),
+                    dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
+                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxWarningAspect))
+                throw std::runtime_error("Incompatible MHX WARNING flash geometry");
+            if (mhxWarningAspect > 0) PspllrMods::SetSceneAspect(mhxWarningAspect, true);
             if (MhxWidescreen::Active(mhxFrame) && (dec->VertexType() & 0x00ffffffu) == 0x80011eu) {
                 double mhxUIConsumedAspect = 0;
                 const unsigned mhxPauseScene = Memory::ReadUnchecked_U8(0x08a27850u);
@@ -178,14 +313,25 @@ def apply(files, root=None):
                     Memory::IsValid4AlignedRange(mhxPlayer, 0x38u);
                 const bool mhxPauseDomain = mhxPauseScene >= 4 && mhxPauseScene <= 7 &&
                     mhxPauseController >= 1 && mhxPauseController <= 3;
-                if ((mhxHudDomain || mhxPauseDomain) &&
-                    !MhxWidescreen::FrameUI(mhxFrame, mhxPauseScene, mhxPauseController, mhxHudDomain,
-                        mhxHudDomain && @HUD_WORDS@,
+                const bool mhxStaticBriefing = mhxPauseScene == 9 && mhxPlayer == 0;
+                bool mhxDialogueHandled = false;
+                if (!MhxWidescreen::DialogueUI(mhxFrame, mhxPauseDomain, mhxMaterial,
+                        dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
+                        dec->GetDecVtxFmt().posoff, gstate.projMatrix, mhxDialogueHandled, &mhxUIConsumedAspect,
+                        mhxStaticBriefing))
+                    throw std::runtime_error("Incompatible MHX dialogue geometry/material");
+                const bool mhxHudBatch = mhxHudDomain && mhxMaterial.textured && mhxMaterial.format == 4 &&
+                    mhxMaterial.size == 0x708 && mhxMaterial.bufferWidth == 256 && mhxMaterial.mode == 1 &&
+                    mhxMaterial.clut == 0xff03;
+                if (!mhxDialogueHandled && (mhxHudBatch || mhxPauseDomain) &&
+                    !MhxWidescreen::FrameUI(mhxFrame, mhxPauseScene, mhxPauseController, mhxHudBatch,
+                        mhxHudBatch && @HUD_WORDS@,
                         mhxPauseDomain && @PAUSE_WORDS@,
                         dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
                         dec->GetDecVtxFmt().posoff, gstate.projMatrix, &mhxUIConsumedAspect))
                     throw std::runtime_error("Incompatible MHX HUD/pause UI geometry/code");
-                if (mhxUIConsumedAspect > 0) PspllrMods::SetSceneAspect(mhxUIConsumedAspect);
+                if (mhxUIConsumedAspect > 0)
+                    PspllrMods::SetSceneAspect(mhxUIConsumedAspect, mhxDialogueHandled && mhxStaticBriefing);
             }'''
     after = after.replace('@PAUSE_WORDS@', 'MhxWidescreen::PauseOriginalCode({' + ', '.join(
         f'Memory::ReadUnchecked_U32(0x{pc:08x}u)' for pc, _ in PAUSE_WORDS) + '})')
@@ -195,4 +341,10 @@ def apply(files, root=None):
     directory = Path(__file__).resolve().parents[1] / 'src/mods'
     for destination, filename in HEADERS.items():
         result[destination] = (directory / filename).read_bytes()
+    if loading_backend != 'native':
+        name='Core/MIPS/MhxLoading.h'
+        result[name]=result[name].replace(b'inline constexpr bool Native=true;',b'inline constexpr bool Native=false;')
+    if loading_backend == 'reference':
+        name='Core/PspllrDigest.h'
+        result[name]=result[name].replace(b'inline constexpr bool Native=true;',b'inline constexpr bool Native=false;')
     return result

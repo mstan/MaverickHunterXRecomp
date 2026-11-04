@@ -10,6 +10,8 @@
 #include "Common/Crypto/sha256.h"
 #include "Common/File/FileUtil.h"
 #include "Common/File/Path.h"
+#include "MhxLoading.h"
+#include "Core/PspllrDigest.h"
 
 namespace MhxWidescreen {
 constexpr std::uint64_t ImageBytes = 470515712ull;
@@ -30,8 +32,7 @@ inline bool AdmitImage(const Path &image, bool widescreen, std::string &reason) 
         reason = "MHX widescreen requires the exact ULUS10068 USA v1.01 image";
         return false;
     }
-    sha256_context context;
-    sha256_starts(&context);
+    PspllrDigest::Stream context(PspllrDigest::Native);
     std::array<std::uint8_t, 65536> buffer;
     std::uint64_t total = 0;
     while (total < ImageBytes) {
@@ -43,7 +44,10 @@ inline bool AdmitImage(const Path &image, bool widescreen, std::string &reason) 
             reason = "Cannot read complete MHX widescreen image";
             return false;
         }
-        sha256_update(&context, buffer.data(), static_cast<std::uint32_t>(count));
+        if (!context.update(buffer.data(), static_cast<std::uint32_t>(count))) {
+            reason = "Cannot hash complete MHX widescreen image";
+            return false;
+        }
         total += count;
     }
     if (std::fgetc(file.get()) != EOF || std::ferror(file.get())) {
@@ -51,7 +55,10 @@ inline bool AdmitImage(const Path &image, bool widescreen, std::string &reason) 
         return false;
     }
     std::array<std::uint8_t, 32> digest;
-    sha256_finish(&context, digest.data());
+    if (!context.finish(digest)) {
+        reason = "Cannot finish MHX widescreen image SHA256";
+        return false;
+    }
     if (digest != ImageDigest) {
         reason = "MHX widescreen image SHA256 does not match ULUS10068 USA v1.01";
         return false;

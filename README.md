@@ -13,31 +13,38 @@ survive restarts. Title-owned projection, authored world coverage, activation/
 culling and HUD/pause hooks are documented in [src/mods/README.md](src/mods/README.md).
 
 `psprecomp.pin` identifies the current engine implementation source.
-`game.toml` locks the exact qualified MHX10 executable,87 frozen sources, AOT,
+`game.toml` locks the exact qualified Source60 executable,93 frozen sources, AOT,
 Build.cmd and corresponding-source identity. Later metadata commits do not
 silently change the qualified runtime origin. The immutable earlier stand-up
 remains available at `standup-source56`.
 
-Current feedback includes named-controller/direct SDL DualSense support, an
-always-resizable window and the pinned US cover. Source60 fixes image-layout
-flicker and the extended pause veil; the owner passed both checks. The current
-source also adds default-On Diagnostic recording under Mods, pending new
-native/UI builds. Later dialogue, WARNING, stage-boundary and boss-entry bugs
-remain open in the engine's
-[owner bug burndown](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/handoffs/PSPLLR-OWNER-BUG-BURNDOWN-20261103.md).
+Current Source60 fixes the owner-reported boss entry, dialogue crop/text,
+WARNING tint, Chill-start margins and default-On Diagnostic recording. Named
+controllers, the pinned US cover and the owner-accepted picture/pause fixes are
+retained. Native loading uses a bounded, byte/cycle-preserving LZSS match copy
+and shared system SHA256 with a portable fallback. Matched recording-On launches
+save1.177s to the first guest-second milestone; stage-transition latency remains
+neutral. Original-instruction loading is selectable at build time with
+`--title-loading-backend reference`; the release selects `native`. Both builds
+retain the accepted AOT/residual policy. Native26 exact replay passes1,680 sampled
+checkpoints/events; ten compiled title contracts pass.
+
 The original saved IR/SSAA/Fit/controller/native-save profile is preserved.
-Source58 source/archive locks below remain the earlier immutable package;
-the Source60 preview is not a new packaged release.
+The current package's source rebuild, archive and private-delivery gates are
+recorded in the engine's
+[owner bug burndown](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/handoffs/PSPLLR-OWNER-BUG-BURNDOWN-20261103.md).
+Human controller feel, sustained A/V, stage clear and native progression
+save/fresh reload remain unverified; this is a bounded private release.
 
 ## Obtain and verify the private candidate
 
-The private draft checkpoint `psp-ui-mods-source58` carries the matching complete
+The private draft checkpoint `psp-ui-mods-source60` carries the matching complete
 runtime/dependency/generated sources, PSP UI/bridge sources, matching SDK source
 inputs, notices and supported build entry. Authenticated access is required.
 Keep extraction outside this thin repository:
 
 ```text
-gh release download psp-ui-mods-source58 --repo mstan/MaverickHunterXRecomp --pattern "Mega.Man.-.Maverick.Hunter.X.-.PSPLLR.zip" --dir "<outside-this-repository>"
+gh release download psp-ui-mods-source60 --repo mstan/MaverickHunterXRecomp --pattern "Mega.Man.-.Maverick.Hunter.X.-.PSPLLR.zip" --dir "<outside-this-repository>"
 python tools/build.py --source "<extracted-package>/Source" --verify-only
 python tools/build.py --image "<external-owned-USA-v1.01.iso>" --verify-only
 ```
@@ -45,7 +52,7 @@ python tools/build.py --image "<external-owned-USA-v1.01.iso>" --verify-only
 The admitted external ISO is470,515,712 bytes, SHA256
 `da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27`.
 Verification hashes it without copying/extracting it. Source admission checks
-exact origin, executable/AOT/backend selections, all87 frozen source pins and
+exact origin, executable/AOT/backend selections, all93 frozen source pins and
 Build.cmd; wrong source/AOT/origin rejects. `--verify-only` launches no compiler
 or game. Preserve the complete verified archive for the dependency closure.
 

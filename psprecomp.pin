@@ -1,2 +1,2 @@
-# Current engine implementation source; qualified Source58 binary origin remains in game.toml.
-sha = 0d5464b8de822b2b128e10091afafc31405c18a3
+# Qualified Source60 engine code; exact binary/source identities remain in game.toml.
+sha = e4236065477e0d3d3a7a2a0e39da8d0122dda0b9

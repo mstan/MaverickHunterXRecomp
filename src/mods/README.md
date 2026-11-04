@@ -1,9 +1,25 @@
-# MHX widescreen implementation preparation
+# MHX presentation and loading
 
-This title component is **not yet qualified** and does not close M5/M6. The
-game-specific projection, cull-plane width and HUD-store hooks below are implemented;
-activation/retention, complete geometry coverage and observed 32:9 /
-live Fit behavior remain required. Do not adopt a projection-only result.
+Source60's owner bug queue is qualified at its recorded scope. Current raw
+instruction guards and reached GE fixtures cover native boss activation planes,
+complete left/right dialogue portrait quads and proportional glyphs, full-width
+WARNING tint, and the scoped Chill-start camera/sky-gradient correction. The
+physical player/camera bounds, authored encounter factory and success latch are
+preserved. Static briefing scene9 has no active player and uses the selected
+aspect; live dialogue uses its consumed gameplay projection.
+
+The title loading producer can build `native` or `reference`. Native match copies
+emit at most18 bytes, preserving overlapping ring order, all original guest cycles
+and original instruction fallback for debugging, deadlines or incompatible data.
+Reference retains the original instructions. A shared engine digest accelerates
+full-file identity reads through system SHA256 where available, preserving the
+portable implementation and exact validation. Neither path changes guest CPU
+frequency, I/O completion, callbacks or native saves.
+
+Ten current compiled contracts, actual native/reference asset RAM, raw GE inputs,
+positive/reverted controls and the private runtime evidence are recorded in the
+engine owner bug burndown. The following research notes retain their historical
+scope; they do not supersede those current dispositions.
 
 The input is the owned ULUS10068 USA v1.01 ISO pinned by the game checkpoint.
 Facts derive from retained `route-native-02` module 0 loaded at `0x08804000`,
