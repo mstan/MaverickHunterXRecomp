@@ -60,7 +60,7 @@ class CheckpointControls(unittest.TestCase):
     def test_actual_source_positive_and_wrong_origin_aot_rejections(self):
         source = Path(os.environ["MHX_TEST_SOURCE"])
         config = BUILD.manifest()
-        self.assertEqual(BUILD.validate_source(source, config)["frozen_sources"], 72)
+        self.assertEqual(BUILD.validate_source(source, config)["frozen_sources"], 87)
         identity = json.loads((source / "build-identity.json").read_bytes())
         wrong = copy.deepcopy(identity)
         wrong["runtime_build_source_commit"] = "0" * 40
