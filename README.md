@@ -1,14 +1,17 @@
 # MaverickHunterXRecomp
 
-Private **0.2.0** integration for **Mega Man Maverick Hunter X, USA v1.01 /
+Private **0.2.1** integration for **Mega Man Maverick Hunter X, USA v1.01 /
 ULUS10068**, using [PSPLLR](https://github.com/mstan/pspllr). The Windows player
 uses D3D11; the native Linux player uses SDL3/OpenGL. Native HLE and68,550 AOT
 sites retain the accepted explicit interpreter residual; JIT/IR remain disabled.
 This is the qualified title integration, not arbitrary-ISO emulation.
 
-Private `v0.2.0` is published. The engine's
-[delivery receipt](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/releases/0.2.0-delivery.json)
-records published artifacts and verified Nextcloud copies.
+Version0.2.1 fixes Launch Octopus's sky cutoff near water by preserving the
+shared edges of its original adjacent sky panels. The reported Sound-menu and
+armored-victory wobble are deferred at the owner's request until another report;
+bounded reproduction checks have not established their cause. The engine's
+[feedback record](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/handoffs/PSPLLR-VIDEO-FEEDBACK-20261105.md)
+retains evidence and limits. PSPLLR toolkit and PSP Menu remain at0.2.0.
 
 The shared PSP-themed recomp-ui menu opens directly with bundled Python.
 Fresh profiles enable widescreen with **Fit to screen** and quality1x. Fixed16:9,
@@ -19,7 +22,7 @@ Title hooks are documented in [src/mods/README.md](src/mods/README.md).
 ## Play
 
 Download the matching platform asset from the private
-[v0.2.0 release](https://github.com/mstan/MaverickHunterXRecomp/releases/tag/v0.2.0).
+[v0.2.1 release](https://github.com/mstan/MaverickHunterXRecomp/releases/tag/v0.2.1).
 Windows: extract the entire ZIP and open **MaverickHunterX.exe**. Linux: make the
 AppImage executable and open it. Supply your own USA v1.01 UMD ISO; it is not
 included. Its size is470,515,712 bytes and SHA256 is
@@ -58,13 +61,13 @@ Build-selected reference variants are separate compiled counterparts.
 
 ## Validated scope
 
-Qualified Windows Native15 includes the widened pause menu/veil, camera-edge
+The qualified Windows runtime includes the widened pause menu/veil, camera-edge
 coverage in Spark, Launch and Sting, Boomer tower background coverage, Storm
 cloud extension, raised dialogue glyph placement, Launch entry/gate fixes,
 Escape fade alignment and the reproduced Sigma2 Storm Eagle retry fix. Finite
 weapon-get, stage-select and boss-reveal artwork stays proportional/pillarboxed.
 The owner withdrew the Sigma1 missing-platform report after finding the route.
-Reference16 retains original-instruction loading/digest behavior as a build-selected
+The matching reference retains original-instruction loading/digest behavior as a build-selected
 reference. CPU coverage/residual is unchanged.
 
 The engine's [release record](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/RELEASE-0.2.0.md)

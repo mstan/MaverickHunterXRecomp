@@ -558,10 +558,10 @@ template<class Frame> inline bool ChillSky(const Frame &frame, unsigned stage, c
     if(consumedAspect) *consumedAspect=aspect;
     return true;
 }
-// Original Launch Octopus far-sky layer: 13 strips, 52 distinct source
-// vertices. The atlas also contains mechanical sprites, so never wrap it.
-// Retain central cloud proportions by panning the whole layer, with uniform
-// view-plane zoom only when its finite width cannot cover an ultrawide view.
+// Original Launch Octopus far-sky first two panels: 19 strips, 74 source facts.
+// Preserve their shared edges. The atlas also has mechanical sprites: no wrap.
+// Fill only the authored left border; the next panel supplies later right-side
+// content. Uniform initial ultrawide zoom recedes as that neighbor comes in.
 inline bool LaunchSkyVertex(const std::uint8_t *v) {
     const float z=Float(LE32(v+20));
     if(LE16(v+4)!=0xfffd || !(z>=-655 && z<=-633)) return false;
@@ -618,6 +618,28 @@ inline bool LaunchSkyVertex(const std::uint8_t *v) {
         {0x01cb007fu,0x0000fffdu,0x7ed1115bu,0x44862898u,0xc23cb9edu,0xc4223d33u},
         {0x01cb007fu,0x0000fffdu,0x7ecf1168u,0x43218776u,0xc31f73bfu,0xc41e6835u},
         {0x01cb007fu,0x0000fffdu,0x7ecf1168u,0x44862898u,0xc31f73bfu,0xc41e62d9u},
+        {0x0181007fu,0xffecfffdu,0x7fff0000u,0x44f1b7d6u,0x43939992u,0xc4237033u},
+        {0x01a1007fu,0xffecfffdu,0x7fff0000u,0x44f1b7d6u,0x431b835eu,0xc4237033u},
+        {0x0181007fu,0xfff3fffdu,0x7fff0000u,0x44c3267cu,0x43939992u,0xc4237f38u},
+        {0x01a1007fu,0xfff6fffdu,0x7fff0000u,0x44c3267cu,0x431b835eu,0xc4237f38u},
+        {0x0181007fu,0x0000fffdu,0x7fff0000u,0x44a428d2u,0x43939992u,0xc4237f38u},
+        {0x01a1007fu,0x0000fffdu,0x7fff0000u,0x44a428d2u,0x431b835eu,0xc4237f38u},
+        {0x01a10001u,0xffecfffdu,0x7fff0000u,0x44f1b7d6u,0x431b835eu,0xc4237033u},
+        {0x01c10001u,0xffecfffdu,0x7fb408abu,0x44f1b7d6u,0xc124d9dbu,0xc4237033u},
+        {0x01a10001u,0xfff6fffdu,0x7fff0000u,0x44c3267cu,0x431b835eu,0xc4237f38u},
+        {0x01c10001u,0xfff6fffdu,0x7fb408abu,0x44c3267cu,0xc124d9dbu,0xc4237f38u},
+        {0x01a10001u,0x0000fffdu,0x7fff0000u,0x44a428d2u,0x431b835eu,0xc4237f38u},
+        {0x01c10001u,0x0000fffdu,0x7fb408abu,0x44a428d2u,0xc124d9dbu,0xc4237f38u},
+        {0x01c10001u,0x0000fffdu,0x7fb408abu,0x44862898u,0xc124d9dbu,0xc4237f38u},
+        {0x01cb0001u,0x0000fffdu,0x7ed1115bu,0x44a428d2u,0xc23cb9edu,0xc4223d33u},
+        {0x01cb0001u,0x0000fffdu,0x7ed1115bu,0x44862898u,0xc23cb9edu,0xc4223d33u},
+        {0x01cb0001u,0x0000fffdu,0x7ecf1168u,0x44862898u,0xc31f73bfu,0xc41e62d9u},
+        {0x01cb0001u,0x0000fffdu,0x7ecf1168u,0x44a428d2u,0xc31f73bfu,0xc41e62d9u},
+        {0x01cb0001u,0xfffafffdu,0x7ecf1168u,0x44c3267cu,0xc31f73bfu,0xc41e62d9u},
+        {0x01cb0001u,0xfff6fffdu,0x7ed1115bu,0x44c3267cu,0xc23cb9edu,0xc4223d33u},
+        {0x01cb0001u,0xffecfffdu,0x7ecf1168u,0x44f1b7d6u,0xc31f73bfu,0xc41e53d5u},
+        {0x01cb0001u,0xffecfffdu,0x7ed1115bu,0x44f1b7d6u,0xc23cb9edu,0xc4222e2eu},
+        {0x01a10001u,0x0000fffdu,0x7fff0000u,0x44862898u,0x431b835eu,0xc4237f38u},
     };
     for(const auto &original:vertices) {
         bool same=true;
@@ -651,17 +673,28 @@ template<class Frame> inline bool LaunchSky(const Frame &frame, unsigned stage, 
     double requested,aspect;
     if(!Aspect(frame,requested) || !RenderAspect(projection,aspect) || !decoded || stride<12 ||
             positionOffset<0 || positionOffset>stride-12) return false;
-    constexpr double left=-310.7381896972656,right=1073.2685546875,farZ=-654.0714721679688;
+    constexpr double left=-310.7381896972656,firstRight=1073.2685546875;
+    constexpr double knownRight=1933.744873046875,farZ=-654.0714721679688;
     // Keep the authored lower-cloud row fixed relative to the separate sea.
     constexpr double horizon=-10.303187370300293;
     const double depth=-double(view[11])-farZ;
     if(depth<=0) return false;
     const double half=depth/projection[0];
-    const double scale=std::max(1.,2*half/(right-left));
-    const double low=-double(view[9])+half-(left+(right-left)*scale);
-    const double high=-double(view[9])-half-left;
-    const double shift=std::clamp(0.,std::min(low,high),std::max(low,high));
-    if(!std::isfinite(float(left+shift)) || !std::isfinite(float(left+(right-left)*scale+shift)) ||
+    const double eyeX=-double(view[9]);
+    const double firstWidth=firstRight-left;
+    const double missingLeft=std::max(0.,left-(eyeX-half));
+    // Before the adjacent panel enters the original draw range, retain the
+    // uniform ultrawide zoom that lets the first panel cover both edges.
+    // Reduce it continuously as that authored neighbor supplies the right;
+    // once the left border is outside the view, retain all authored geometry.
+    const double scale=1+std::min(missingLeft,std::max(0.,2*half-firstWidth))/firstWidth;
+    // Later authored panels already supply the right side. Never pan the
+    // first panel right to impersonate the complete stage backdrop: shared
+    // edges would diverge from adjacent batches. Only fill the original left
+    // boundary, with one transform across every captured neighboring strip.
+    const double scaledLeft=eyeX+(left-eyeX)*scale;
+    const double shift=std::min(0.,eyeX-half-scaledLeft);
+    if(!std::isfinite(float(scaledLeft+shift)) || !std::isfinite(float(eyeX+(knownRight-eyeX)*scale+shift)) ||
             !std::isfinite(float(horizon+(-159.45213317871094-horizon)*scale)) ||
             !std::isfinite(float(horizon+(295.19976806640625-horizon)*scale))) return false;
     for(int i=0;i<count;++i) for(int j=0;j<3;++j) {
@@ -669,7 +702,7 @@ template<class Frame> inline bool LaunchSky(const Frame &frame, unsigned stage, 
         if(actual!=Float(LE32(source+i*24+12+j*4))) return false;
     }
     if(aspect!=NativeAspect) for(int i=0;i<count;++i) {
-        const float x=float(left+(double(Float(LE32(source+i*24+12)))-left)*scale+shift);
+        const float x=float(eyeX+(double(Float(LE32(source+i*24+12)))-eyeX)*scale+shift);
         const float y=float(horizon+(double(Float(LE32(source+i*24+16)))-horizon)*scale);
         std::memcpy(decoded+i*stride+positionOffset,&x,4);
         std::memcpy(decoded+i*stride+positionOffset+4,&y,4);
