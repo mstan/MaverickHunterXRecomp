@@ -41,3 +41,23 @@ ir = false
 
 loading = "native"
 image_digest = "system-sha256-with-portable-fallback"
+
+[qualified_linux]
+build_origin = "4f39b41a623de8c473cd3c00c92f39823c656bf0"
+executable_sha256 = "2fa3e89271c593d62f4f2ce2a66dcf27c2952381cf49bc775e5470e814b98fe5"
+executable_bytes = 49395136
+aot_sha256 = "5695cb2c317dea2ba62e916af39a3c3267f17ebe0dbb4793afdbe2a067942c85"
+aot_sites = 68550
+frozen_sources = 98
+build_identity_sha256 = "1a2cff03485b1630d2ac3a5bb6c05170e7af402fc7f7d76def697cebdc047ce7"
+build_identity_bytes = 23268
+build_script_sha256 = "605fee0bdd23e8d6890ab6ddfe8945fae8ce2b5ad167f3413825260d4306fa58"
+build_script_bytes = 1212
+cpu = "aot-with-residual"
+atrac = "native"
+movie = "native"
+model = "PSP1000"
+jit = false
+ir = false
+loading = "native"
+image_digest = "portable-sha256"

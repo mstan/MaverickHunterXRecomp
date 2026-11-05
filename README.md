@@ -60,7 +60,7 @@ cloud extension, raised dialogue glyph placement, Launch entry/gate fixes,
 Escape fade alignment and the reproduced Sigma2 Storm Eagle retry fix. Finite
 weapon-get, stage-select and boss-reveal artwork stays proportional/pillarboxed.
 The owner withdrew the Sigma1 missing-platform report after finding the route.
-Native16 retains original-instruction loading/digest behavior as a build-selected
+Reference16 retains original-instruction loading/digest behavior as a build-selected
 reference. CPU coverage/residual is unchanged.
 
 The engine's [release record](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/RELEASE-0.2.0.md)
