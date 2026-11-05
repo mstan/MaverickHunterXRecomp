@@ -67,6 +67,10 @@ class CheckpointControls(unittest.TestCase):
         with self.assertRaisesRegex(BUILD.CheckpointError, "backend mismatch: loading"):
             BUILD.validate_identity(wrong, config["qualified"])
         wrong = copy.deepcopy(identity)
+        wrong['selected_backends']['host']='owned-sdl3-linux-window'
+        with self.assertRaisesRegex(BUILD.CheckpointError,'window/diagnostic selection mismatch'):
+            BUILD.validate_identity(wrong,config['qualified'])
+        wrong = copy.deepcopy(identity)
         wrong["runtime_build_source_commit"] = "0" * 40
         with self.assertRaisesRegex(BUILD.CheckpointError, "build origin mismatch"):
             BUILD.validate_identity(wrong, config["qualified"])

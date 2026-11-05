@@ -1,5 +1,9 @@
 schema_version = 2
 
+[release]
+version = "0.2.0"
+visibility = "private"
+
 [game]
 id = "megaman-x-maverick-hunter"
 title = "Mega Man Maverick Hunter X"
@@ -18,14 +22,14 @@ byte_size = 470515712
 sha256 = "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27"
 
 [qualified]
-build_origin = "45c35e8094d771577233db2c7998ed4cdf5ca5fa"
-executable_sha256 = "ceb4093bcf810ceb1b5fd9095d5728a55aac2cf13c17b7819ec4e75a529c3741"
-executable_bytes = 38387200
-aot_sha256 = "bd3c5c72e52892b16642d1c7b6dbe34d870b6b8deb09290c7355ea2150f0303d"
+build_origin = "4f39b41a623de8c473cd3c00c92f39823c656bf0"
+executable_sha256 = "1f4511d5f5e14a908e357ad851b980055ab3d698b12f44fef5d8862078bb2e33"
+executable_bytes = 38397952
+aot_sha256 = "5695cb2c317dea2ba62e916af39a3c3267f17ebe0dbb4793afdbe2a067942c85"
 aot_sites = 68550
 frozen_sources = 93
-build_identity_sha256 = "3886a14eb6a86b78b4c2ed4ad21fdaba5454b1b1be75e1065ce2498829375943"
-build_identity_bytes = 66293
+build_identity_sha256 = "2512294eb2e555f1a90d4926c148a62b5d5c520cf56b2cd377f47314d39d9b2e"
+build_identity_bytes = 27417
 build_script_sha256 = "9d7881829a75f2c151c9e6812fabd7f3df6302ffec5d6ce36f3a0ac1b0e09bb9"
 build_script_bytes = 725
 cpu = "aot-with-residual"

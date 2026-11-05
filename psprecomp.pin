@@ -1,2 +1,2 @@
-# Qualified Source61 engine source; exact binary/source identities remain in game.toml.
-sha = 45c35e8094d771577233db2c7998ed4cdf5ca5fa
+# Qualified Native15 runtime origin; release launcher/platform source is recorded separately.
+sha = 4f39b41a623de8c473cd3c00c92f39823c656bf0
