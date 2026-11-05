@@ -6,6 +6,10 @@ uses D3D11; the native Linux player uses SDL3/OpenGL. Native HLE and68,550 AOT
 sites retain the accepted explicit interpreter residual; JIT/IR remain disabled.
 This is the qualified title integration, not arbitrary-ISO emulation.
 
+Private `v0.2.0` is published. The engine's
+[delivery receipt](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/releases/0.2.0-delivery.json)
+records published artifacts and verified Nextcloud copies.
+
 The shared PSP-themed recomp-ui menu opens directly with bundled Python.
 Fresh profiles enable widescreen with **Fit to screen** and quality1x. Fixed16:9,
 21:9 and32:9, internal resolution and real supersampling remain optional.
