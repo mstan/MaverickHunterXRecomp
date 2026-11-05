@@ -210,9 +210,15 @@ inline std::uint32_t LE32(const std::uint8_t *p) {
 // and independent03/0E gate objects on their normal wide path. Byte15 contains
 // authored variants; byte17 includes a mutable activation latch and is not an
 // identity field. This predicate only reads original placement bytes.
+// Sigma2's Storm refight04/84 at1570,-200 also starts an encounter. Its model
+// is absent at checkpoint1; wide admission behind the respawn point otherwise
+// constructs it before its original resource can be used. Keep both original
+// activation views native for this exact authored controller/variant.
 inline bool NativeEncounterPlacement(unsigned stage, const std::uint8_t *p) {
     if(!p || p[12]!=4 || p[14]!=0) return false;
     if(p[13]==0x80) return true;
+    if((stage&255u)==10 && p[13]==0x84 && p[15]==0 && LE32(p+8)==0)
+        return LE32(p)==Bits(1570.f) && LE32(p+4)==Bits(-200.f);
     if((stage&255u)!=4 || p[13]!=0x93 || LE32(p+8)!=0) return false;
     return (LE32(p)==Bits(3700.f) && LE32(p+4)==Bits(-535.f)) ||
            (LE32(p)==Bits(4050.f) && LE32(p+4)==Bits(-140.f));
