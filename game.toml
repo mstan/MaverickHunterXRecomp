@@ -1,5 +1,9 @@
 schema_version = 2
 
+[release]
+version = "0.2.1"
+visibility = "private"
+
 [game]
 id = "megaman-x-maverick-hunter"
 title = "Mega Man Maverick Hunter X"
@@ -18,14 +22,14 @@ byte_size = 470515712
 sha256 = "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27"
 
 [qualified]
-build_origin = "fe02a9afeb1b23a80fd2c509bbaf4e35fae57819"
-executable_sha256 = "85506b7be58e0cfed481d8b6c3647027efc921b88e680d32f1293b37c40bd1d2"
-executable_bytes = 38316032
-aot_sha256 = "385277a1d623ed3f9258b391a1d019b8222aefae30fdc4a12bc25725bc42d7da"
+build_origin = "4f39b41a623de8c473cd3c00c92f39823c656bf0"
+executable_sha256 = "6ce892426c88d9088979ee135e097996b900a681de942e803cfb7a83bf8099b5"
+executable_bytes = 38407168
+aot_sha256 = "5695cb2c317dea2ba62e916af39a3c3267f17ebe0dbb4793afdbe2a067942c85"
 aot_sites = 68550
-frozen_sources = 72
-build_identity_sha256 = "12acea670d765d591de9efdd69a3d78ae97a96e57e33911e3718764e1583ecb0"
-build_identity_bytes = 15940
+frozen_sources = 93
+build_identity_sha256 = "adeda95b4c24fcbfb6eea39a181b94fdeb2f288421507d5c32a3f3c0cd44d1cc"
+build_identity_bytes = 27896
 build_script_sha256 = "9d7881829a75f2c151c9e6812fabd7f3df6302ffec5d6ce36f3a0ac1b0e09bb9"
 build_script_bytes = 725
 cpu = "aot-with-residual"
@@ -34,3 +38,26 @@ movie = "native"
 model = "PSP1000"
 jit = false
 ir = false
+
+loading = "native"
+image_digest = "system-sha256-with-portable-fallback"
+
+[qualified_linux]
+build_origin = "4f39b41a623de8c473cd3c00c92f39823c656bf0"
+executable_sha256 = "21a4c0d1c880942e2d3fea79e377b788958c5e030794123d63c65a352455673f"
+executable_bytes = 49395136
+aot_sha256 = "5695cb2c317dea2ba62e916af39a3c3267f17ebe0dbb4793afdbe2a067942c85"
+aot_sites = 68550
+frozen_sources = 98
+build_identity_sha256 = "3faacea7b002719209e118452180f0f3642ff54b0fd2d1dfcd1aa3cbb51b667f"
+build_identity_bytes = 25685
+build_script_sha256 = "da275b7b48bfb4d17633b5e0be5e958e63064225d3994b89d69a68124850921f"
+build_script_bytes = 1161
+cpu = "aot-with-residual"
+atrac = "native"
+movie = "native"
+model = "PSP1000"
+jit = false
+ir = false
+loading = "native"
+image_digest = "portable-sha256"

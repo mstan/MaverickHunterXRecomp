@@ -1,120 +1,95 @@
 # MaverickHunterXRecomp
 
-Thin game checkpoint for **Mega Man Maverick Hunter X, USA v1.01 / ULUS10068**,
-using the [PSPLLR engine](https://github.com/mstan/pspllr). The private Source56
-stand-up runs an owned Windows window with native HLE, 68,550 native AOT sites
-and the accepted explicit interpreter residual; JIT and IR execution are disabled.
-The owner accepted the MHX preview as solid. Stage-clear/progression-slot save
-and fresh-process reload are still human checks, not implied by that preview.
+Private **0.2.1** integration for **Mega Man Maverick Hunter X, USA v1.01 /
+ULUS10068**, using [PSPLLR](https://github.com/mstan/pspllr). The Windows player
+uses D3D11; the native Linux player uses SDL3/OpenGL. Native HLE and68,550 AOT
+sites retain the accepted explicit interpreter residual; JIT/IR remain disabled.
+This is the qualified title integration, not arbitrary-ISO emulation.
 
-`psprecomp.pin` names the engine source checkpoint. `game.toml` separately pins
-the immutable **qualified runtime origin PR41**
-`fe02a9afeb1b23a80fd2c509bbaf4e35fae57819`, PE SHA256
-`85506b7be58e0cfed481d8b6c3647027efc921b88e680d32f1293b37c40bd1d2`, and the
-exact AOT source. Later engine/documentation commits do not silently become
-claims that a different executable was qualified.
+Version0.2.1 fixes Launch Octopus's sky cutoff near water by preserving the
+shared edges of its original adjacent sky panels. The reported Sound-menu and
+armored-victory wobble are deferred at the owner's request until another report;
+bounded reproduction checks have not established their cause. The engine's
+[feedback record](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/handoffs/PSPLLR-VIDEO-FEEDBACK-20261105.md)
+retains evidence and limits. PSPLLR toolkit and PSP Menu remain at0.2.0.
 
-## Obtain and validate the private stand-up
+The shared PSP-themed recomp-ui menu opens directly with bundled Python.
+Fresh profiles enable widescreen with **Fit to screen** and quality1x. Fixed16:9,
+21:9 and32:9, internal resolution and real supersampling remain optional.
+Explicit saved Off/aspect/quality/controller/audio choices survive updates.
+Title hooks are documented in [src/mods/README.md](src/mods/README.md).
 
-The matching private checkpoint asset is `Mega.Man.-.Maverick.Hunter.X.-.PSPLLR.zip` on the `standup-source56` release in
-[mstan/MaverickHunterXRecomp](https://github.com/mstan/MaverickHunterXRecomp).
-It contains the qualified application, complete corresponding runtime/dependency/
-generated source, notices, fonts and supported `Source/Build.cmd`. Keep extraction
-outside this Git checkout. Authenticated private-release access is required;
-the checkpoint publication verifies the actual download and archive SHA256.
+## Play
 
-Retrieve the private checkpoint with authenticated GitHub CLI:
-
-```text
-gh release download standup-source56 --repo mstan/MaverickHunterXRecomp --pattern "Mega.Man.-.Maverick.Hunter.X.-.PSPLLR.zip" --dir "<outside-this-repository>"
-```
-
-Your owned input is external. Supply its path; no machine-specific path is stored
-here. The admitted ISO is 470,515,712 bytes, SHA256
+Download the matching platform asset from the private
+[v0.2.1 release](https://github.com/mstan/MaverickHunterXRecomp/releases/tag/v0.2.1).
+Windows: extract the entire ZIP and open **MaverickHunterX.exe**. Linux: make the
+AppImage executable and open it. Supply your own USA v1.01 UMD ISO; it is not
+included. Its size is470,515,712 bytes and SHA256 is
 `da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27`.
-This exact digest identifies the inspected ULUS10068 v1.01 contents. Verification
-reads/hashes the existing ISO and never copies or extracts it:
+
+Windows player data lives under `UserData` beside the menu. Linux uses
+`${XDG_DATA_HOME:-$HOME/.local/share}/pspllr/mhx-ulus10068-v1.01/UserData`.
+`PSPLLR_PROFILE` selects another profile. Native Memory Stick saves, settings
+and recordings are separate from the application. Preserve them when updating.
+Normal launches are windowed with normal audio. Automated QA is hidden/muted.
+
+## Corresponding source and rebuilds
+
+The player includes its matching platform source ZIP under `Sources`; the same
+source asset is attached to the private release. Extract it outside this thin
+repository. `game.toml` locks each platform's executable, frozen source, AOT,
+source identity and supported build script. `psprecomp.pin` records the engine
+checkpoint separately from runtime build origin. Generated AOT, original images,
+private profiles and executables are not committed to Git.
 
 ```text
-python tools/build.py --image "<external-owned-USA-v1.01.iso>" --verify-only
-python tools/build.py --source "<external-extracted-package>/Source" --verify-only
+python tools/build.py --source <Windows-Source-folder> --platform windows --verify-only
+python tools/build.py --source <Windows-Source-folder> --platform windows
+python tools/build.py --source <Linux-Source-folder> --platform linux --verify-only
+python tools/build.py --source <Linux-Source-folder> --platform linux
 ```
 
-Source validation checks the immutable build/executable origin, native/window/
-diagnostic selections, exact 72 frozen source pins including AOT, and the supplied
-build script. `--verify-only` never launches a compiler or application. It does
-not validate a newly rebuilt executable or claim every dependency file was
-independently re-audited; use the exact verified private ZIP/source closure.
+Windows `Source/Build.cmd` requires Visual Studio2022 Community C++ tools,
+MSVC14.41.34120 and SDK10.0.22621.0, with bounded MP2/m1. Linux `Source/Build.sh`
+records its CMake/Ninja/compiler/SDK requirements. Shared menu source and exact
+recomp-ui/SDL sources and notices accompany the kit. Rebuilt evidence executables
+remain separate from qualified delivery binaries; bit identity is not claimed.
+Clean-clone regeneration from only an ISO still needs retained private loader,
+discovery and AOT-profile inputs. The complete supplied-source build is supported.
+Build-selected reference variants are separate compiled counterparts.
 
-## Rebuild the provided source
+## Validated scope
 
-Install Visual Studio 2022 Community C++ tools, MSVC 14.41.34120 and Windows SDK
-10.0.22621.0. This delegates the exact qualified `Source/Build.cmd`; it creates
-build output in that external source tree, not in this thin repository:
+The qualified Windows runtime includes the widened pause menu/veil, camera-edge
+coverage in Spark, Launch and Sting, Boomer tower background coverage, Storm
+cloud extension, raised dialogue glyph placement, Launch entry/gate fixes,
+Escape fade alignment and the reproduced Sigma2 Storm Eagle retry fix. Finite
+weapon-get, stage-select and boss-reveal artwork stays proportional/pillarboxed.
+The owner withdrew the Sigma1 missing-platform report after finding the route.
+The matching reference retains original-instruction loading/digest behavior as a build-selected
+reference. CPU coverage/residual is unchanged.
 
-```text
-python tools/build.py --source "<external-extracted-package>/Source"
-```
+The engine's [release record](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/RELEASE-0.2.0.md)
+and [owner burndown](https://github.com/mstan/pspllr/blob/feature/psp-ui-mods-widescreen-20261103/docs/handoffs/PSPLLR-OWNER-BUG-BURNDOWN-20261103.md)
+retain acceptance evidence and its limits. Linux needs its own runtime and
+packaging checks; Windows evidence is not Linux qualification. The older unlocated
+04/81 model-binding crash remains a historical report. Whole-game completion,
+universal performance, sustained A/V and full firmware/LLE closure are not claimed.
+Native progression saves remain separate from disposable build-specific states.
 
-The source rebuild was qualified in Source56. Its output is
-`Source/runtime/Windows/x64/Release/PPSSPPHeadless.exe`; the historical target
-name produces the selected Windows-subsystem owned window. Rebuilt PEs need not
-be byte-identical to the qualified PE. Close a running copy before replacing it,
-preserve its UserData, and create fresh exact-build diagnostic recordings.
-
-Optional CMake exposes these same commands, not an invented engine package API:
-
-```text
-cmake -S . -B build-checkpoint -DMHX_SOURCE="<external-package>/Source"
-cmake --build build-checkpoint
-cmake --build build-checkpoint --target mhx-runtime
-```
-
-Default CMake builds run purity and source verification only. Add `-DMHX_IMAGE=`
-to expose `verify-game-input`. No `psprecompConfig.cmake`, `psp-runtime` or
-`psprecomp_add_game` package is assumed.
-
-## Play, record and remaining limits
-
-Use the private package's Play.cmd with your owned ISO. It creates/reuses its
-private UserData without replacing existing settings or saves. The native PSP
-480x272 widescreen picture and normal audio/window are retained; adaptive Fit
-is not implemented by the fixed owned window.
-
-This selected QA executable records automatically (REC in its title). Close
-normally and retain the whole diagnostics folder, including every segment's
-manifest, events, checkpoints, initial profile and state baseline. Use the
-bundled `Diagnostics/replay_diagnostic.py` with that exact executable/ISO and a
-fresh output directory. Verification is the declared sampled-RAM/event scope,
-not whole-machine or codec equality. Production diagnostics remain separately
-selected; this is not a claim they record by default.
-
-Source53 fixes native ATRAC active partial-buffer save/load continuation; the
-selected runtime also carries the pixel source-format cache correction. Maintained
-build-selected original counterparts are separate. SAS/ME, independent codec
-processing, natural movie tails, broader service/model behavior and full HLE/LLE
-closure remain open. No full-game, speed or audiovisual-quality acceptance is
-claimed. Native progression saves are separate from disposable build-specific
-save states.
+Diagnostic recording defaults on (REC) and can be disabled explicitly. Keep the
+complete recording directory for replay, including segment baselines. Normal
+play, resizing and game pause are supported; debugger stepping/runUntil are outside
+the replay contract. Keep captures private. Broader media/SAS/ME/reference work
+remains tracked in the engine plan.
 
 ## Repository boundary
 
-Only reviewed text metadata, tools and tests belong here. No ISO/CSO, firmware,
-generated AOT, private capture/base inputs, extracted corresponding source,
-executables, builds, saves or recordings are committed. The exact allowlist audit
-checks worktree **and staged bytes**, including force-added ignored payloads.
+Only reviewed metadata, hooks, tools/tests and the hash-pinned cover belong here.
+The audit checks tracked, staged and unignored worktree bytes:
 
 ```text
 python tools/audit_repo.py
-python tests/test_repo_purity.py
-python tests/test_checkpoint.py
+python -m unittest discover -s tests -p "test_*.py"
 ```
-
-Set `MHX_TEST_SOURCE` to the real external Source folder for actual frozen-source
-positive and wrong-origin/AOT rejection controls. The removed July invalid-CSO
-verifier/scaffold remains in Git history and the original old repository. That
-rejected zero-header CSO is not the current ISO. Empty historical seeds are not
-the runtime's 68,550-site authority. Clean-clone regeneration from an ISO still
-requires retained private loader/base/capture/AOT-profile inputs; this checkpoint
-supports the already-qualified complete-source rebuild instead of inventing a
-new regeneration framework.

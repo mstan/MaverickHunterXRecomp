@@ -1,5 +1,2 @@
-# Engine repository: https://github.com/mstan/pspllr
-# Published private engine source checkpoint.
-sha = a5e10a7a942bb8a90194bad66c3689bb79e814c7
-# Qualified binary origin remains game.toml qualified.build_origin.
-# The source checkpoint pin does not assert a different executable was tested.
+# Release engine source checkpoint; platform runtime build origins are separate in game.toml.
+sha = 743508b41d63490674b8aa3e57d2d619989ff7bc

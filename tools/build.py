@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Validate the qualified external inputs, then delegate the supplied Build.cmd."""
+"""Validate qualified external inputs, then run their pinned platform build entry."""
 from __future__ import annotations
 
 import argparse
@@ -62,18 +62,21 @@ def verify_file(path: Path, expected: dict):
         raise CheckpointError(f"input SHA256 mismatch: {path}")
 
 
-def validate_identity(identity: dict, qualified: dict):
+def validate_identity(identity: dict, qualified: dict, platform: str = 'windows'):
     if identity.get("pspllr_source_commit") != qualified["build_origin"] or identity.get("runtime_build_source_commit") != qualified["build_origin"]:
         raise CheckpointError("qualified build origin mismatch")
     exe = identity.get("executable", {})
     if (exe.get("sha256"), exe.get("bytes")) != (qualified["executable_sha256"], qualified["executable_bytes"]):
         raise CheckpointError("qualified executable origin mismatch")
     selected = identity.get("selected_backends", {})
-    for key in ("cpu", "atrac", "movie", "model", "jit", "ir"):
+    for key in ("cpu", "atrac", "movie", "model", "jit", "ir", "loading", "image_digest"):
         if type(selected.get(key)) is not type(qualified[key]) or selected.get(key) != qualified[key]:
             raise CheckpointError(f"qualified backend mismatch: {key}")
-    if selected.get("host") != "owned-win32-window" or selected.get("playtest_diagnostics") != "pspllr-playtest-diagnostics-v1":
+    expected_host = 'owned-win32-window' if platform == 'windows' else 'owned-sdl3-linux-window'
+    if selected.get("host") != expected_host or selected.get("playtest_diagnostics") != "pspllr-playtest-diagnostics-v1":
         raise CheckpointError("qualified window/diagnostic selection mismatch")
+    if platform == 'linux' and selected.get('graphics') != 'opengl':
+        raise CheckpointError('qualified Linux graphics selection mismatch')
     if identity.get("static_instructions") != qualified["aot_sites"] or identity.get("cpu_source_sha256") != qualified["aot_sha256"]:
         raise CheckpointError("qualified AOT identity mismatch")
     rows = identity.get("frozen_runtime_sources", [])
@@ -94,7 +97,10 @@ def validate_identity(identity: dict, qualified: dict):
     return rows
 
 
-def validate_source(source: Path, config: dict):
+def validate_source(source: Path, config: dict, platform: str = 'windows'):
+    if platform not in ('windows', 'linux'):
+        raise CheckpointError('unsupported source platform')
+    qualified = config['qualified' if platform == 'windows' else 'qualified_linux']
     source = source.absolute()
     identity_file = source / "build-identity.json"
     # Inspect the raw spelling's file and ancestors before resolve() could hide
@@ -106,18 +112,18 @@ def validate_source(source: Path, config: dict):
     identity_file = source / "build-identity.json"
     if size > 262144:
         raise CheckpointError("oversized source identity")
-    verify_file(identity_file, {"bytes": config["qualified"]["build_identity_bytes"],
-                                "sha256": config["qualified"]["build_identity_sha256"]})
+    verify_file(identity_file, {"bytes": qualified["build_identity_bytes"],
+                                "sha256": qualified["build_identity_sha256"]})
     identity = json.loads(identity_file.read_bytes())
-    rows = validate_identity(identity, config["qualified"])
-    script = source / "Build.cmd"
-    verify_file(script, {"bytes": config["qualified"]["build_script_bytes"], "sha256": config["qualified"]["build_script_sha256"]})
+    rows = validate_identity(identity, qualified, platform)
+    script = source / ('Build.cmd' if platform == 'windows' else 'Build.sh')
+    verify_file(script, {"bytes": qualified["build_script_bytes"], "sha256": qualified["build_script_sha256"]})
     # Check the executable-specific generated code first. Wrong AOT cannot be
     # hidden behind missing unrelated files in a partial copied source tree.
     for row in sorted(rows, key=lambda row: row["relative"] != AOT):
         verify_file(source / "runtime" / row["relative"], row)
     return dict(source=str(source), build_origin=identity["runtime_build_source_commit"],
-                frozen_sources=len(rows), aot_sha256=config["qualified"]["aot_sha256"])
+                frozen_sources=len(rows), aot_sha256=qualified["aot_sha256"], platform=platform)
 
 
 def verify_image(image: Path, config: dict):
@@ -131,6 +137,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, help="external private package's Source folder")
     parser.add_argument("--image", type=Path, help="external owned USA v1.01 ISO; never copied")
+    parser.add_argument('--platform', choices=('windows', 'linux'), default='windows' if os.name == 'nt' else 'linux',
+                        help='source platform to verify/rebuild (default: current host)')
     parser.add_argument("--verify-only", action="store_true", help="read-only validation; no compiler/app launch")
     args = parser.parse_args()
     try:
@@ -140,11 +148,15 @@ def main():
             raise CheckpointError("building requires --source; input verification uses --verify-only")
         config = manifest()
         report = dict(engine_repository=config["engine"]["repository"], engine_checkpoint=engine_pin(),
-                      source=validate_source(args.source, config) if args.source else None,
+                      source=validate_source(args.source, config, args.platform) if args.source else None,
                       image=verify_image(args.image, config) if args.image else None)
         print(json.dumps(dict(status="VERIFIED_INPUTS_ONLY", **report)), flush=True)
         if args.verify_only:
             return 0
+        if args.platform == 'linux':
+            if sys.platform != 'linux':
+                raise CheckpointError('the supplied Linux source rebuild requires a native Linux host')
+            return subprocess.call(['bash', str(args.source.absolute() / 'Build.sh')], cwd=args.source.absolute())
         if os.name != "nt":
             raise CheckpointError("the supplied qualified application rebuild requires Windows/MSVC")
         cmd = r"C:\Windows\System32\cmd.exe"

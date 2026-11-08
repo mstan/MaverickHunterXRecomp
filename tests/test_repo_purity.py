@@ -37,7 +37,9 @@ class RepositoryPurityTests(unittest.TestCase):
         for relative in AUDITOR.ALLOWED_FILES:
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            if relative.endswith(".py"):
+            if relative in AUDITOR.REVIEWED_ARTWORK:
+                path.write_bytes((REPOSITORY_ROOT / relative).read_bytes())
+            elif relative.endswith(".py"):
                 path.write_text('"""Test fixture."""\n', encoding="utf-8")
             elif relative.endswith(".toml"):
                 path.write_text("schema_version = 1\n", encoding="utf-8")
@@ -90,6 +92,19 @@ class RepositoryPurityTests(unittest.TestCase):
         (self.root / "local.cso").write_bytes(b"CISO\0local user bytes")
         completed = self.run_audit()
         self.assertEqual(completed.returncode, 0, completed.stderr)
+
+    def test_rejects_changed_artwork_in_worktree_and_index(self) -> None:
+        path = self.root / "assets/boxart.jpg"
+        original = path.read_bytes()
+        path.write_bytes(b"\xff\xd8unreviewed image\xff\xd9")
+        completed = self.run_audit()
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("reviewed artwork identity mismatch", completed.stderr)
+        subprocess.run(["git", "-C", str(self.root), "add", "assets/boxart.jpg"], check=True, timeout=10)
+        path.write_bytes(original)
+        completed = self.run_audit()
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("index assets/boxart.jpg", completed.stderr)
 
     def test_rejects_unignored_extra_file(self) -> None:
         (self.root / "notes.txt").write_text("not allowlisted\n", encoding="utf-8")
