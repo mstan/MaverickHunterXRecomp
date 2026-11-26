@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -133,6 +135,35 @@ def verify_image(image: Path, config: dict):
                 disc_id=config["game"]["disc_id"], disc_version=config["game"]["disc_version"])
 
 
+def prepare_migration(source: Path, output: Path):
+    """Keep admitted kit immutable; use the exact pinned engine's adapter."""
+    source = source.resolve(strict=True)
+    output = output.absolute().resolve()
+    if output.exists() or output.is_relative_to(source) or source.is_relative_to(output) or output.is_relative_to(ROOT.resolve()):
+        raise CheckpointError('use a fresh output outside the input kit and game repository')
+    engine = ROOT / 'engine'
+    revision = subprocess.check_output(['git', '-C', str(engine), 'rev-parse', 'HEAD'], text=True).strip()
+    if revision != engine_pin():
+        raise CheckpointError('initialize the exact engine submodule before building')
+    adapter = engine / 'tools/pspref/pspllr_shared_services.py'
+    spec = importlib.util.spec_from_file_location('mhx_shared_persistence', adapter)
+    if not spec or not spec.loader:
+        raise CheckpointError('missing pinned engine adapter')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    files = module.apply({}, source / 'runtime')
+    shutil.copytree(source, output)
+    rows = []
+    for name, data in files.items():
+        path = output / 'runtime' / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        rows.append(dict(path=name, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()))
+    (output / 'shared-services.json').write_text(json.dumps(dict(
+        engine=revision, core=module.CORE_REVISION, original_source=str(source), files=rows), indent=2)+'\n')
+    return output
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, help="external private package's Source folder")
@@ -140,12 +171,15 @@ def main():
     parser.add_argument('--platform', choices=('windows', 'linux'), default='windows' if os.name == 'nt' else 'linux',
                         help='source platform to verify/rebuild (default: current host)')
     parser.add_argument("--verify-only", action="store_true", help="read-only validation; no compiler/app launch")
+    parser.add_argument('--output', type=Path, help='fresh private corresponding-source build folder outside the repository')
     args = parser.parse_args()
     try:
         if not args.source and not args.image:
             raise CheckpointError("supply --source and/or --image")
         if not args.verify_only and not args.source:
             raise CheckpointError("building requires --source; input verification uses --verify-only")
+        if not args.verify_only and not args.output:
+            raise CheckpointError('building the current engine requires --output; the admitted input kit remains unchanged')
         config = manifest()
         report = dict(engine_repository=config["engine"]["repository"], engine_checkpoint=engine_pin(),
                       source=validate_source(args.source, config, args.platform) if args.source else None,
@@ -156,15 +190,17 @@ def main():
         if args.platform == 'linux':
             if sys.platform != 'linux':
                 raise CheckpointError('the supplied Linux source rebuild requires a native Linux host')
-            return subprocess.call(['bash', str(args.source.absolute() / 'Build.sh')], cwd=args.source.absolute())
-        if os.name != "nt":
+        elif os.name != "nt":
             raise CheckpointError("the supplied qualified application rebuild requires Windows/MSVC")
+        build_source = prepare_migration(args.source, args.output)
+        if args.platform == 'linux':
+            return subprocess.call(['bash', str(build_source / 'Build.sh')], cwd=build_source)
         cmd = r"C:\Windows\System32\cmd.exe"
-        env = dict(os.environ, MHX_BUILD_SCRIPT=str(args.source.absolute() / "Build.cmd"))
+        env = dict(os.environ, MHX_BUILD_SCRIPT=str(build_source / "Build.cmd"))
         # Delegate the exact hash-admitted script; no new generation/build API.
         return subprocess.call(f'"{cmd}" /d /v:off /s /c ""%MHX_BUILD_SCRIPT%""',
-                               executable=cmd, cwd=args.source.absolute(), env=env)
-    except (CheckpointError, OSError, KeyError, TypeError, json.JSONDecodeError, tomllib.TOMLDecodeError) as error:
+                               executable=cmd, cwd=build_source, env=env)
+    except (ValueError, OSError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         print(f"checkpoint validation failed: {error}", file=sys.stderr)
         return 1
 

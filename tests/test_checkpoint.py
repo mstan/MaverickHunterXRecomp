@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("mhx_build", ROOT / "tools/build.py")
@@ -16,6 +17,20 @@ SPEC.loader.exec_module(BUILD)
 
 
 class CheckpointControls(unittest.TestCase):
+    def test_wrong_engine_rejects_before_source_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'Source'
+            source.mkdir()
+            sentinel = source / 'sentinel.txt'
+            sentinel.write_text('original source stays unchanged')
+            output = Path(directory) / 'candidate'
+            with mock.patch.object(BUILD.subprocess, 'check_output', return_value='0' * 40 + '\n'), \
+                    mock.patch.object(BUILD.shutil, 'copytree', side_effect=AssertionError('must reject before copying')):
+                with self.assertRaisesRegex(BUILD.CheckpointError, 'exact engine submodule'):
+                    BUILD.prepare_migration(source, output)
+            self.assertFalse(output.exists())
+            self.assertEqual(sentinel.read_text(), 'original source stays unchanged')
+
     def test_current_manifest_keeps_input_and_build_origin_separate(self):
         config = BUILD.manifest()
         self.assertEqual(config["game"]["disc_id"], "ULUS10068")

@@ -36,6 +36,12 @@ Normal launches are windowed with normal audio. Automated QA is hidden/muted.
 
 ## Corresponding source and rebuilds
 
+The current development engine is also pinned as the `engine` Git submodule;
+`psprecomp.pin` records the same commit. Initialize it recursively for shared
+dependencies. Its shared persistence adapter preserves the original PSP state
+and replay formats while using the common atomic publisher. Published release
+binary and corresponding-source identities below remain separate checkpoints.
+
 The player includes its matching platform source ZIP under `Sources`; the same
 source asset is attached to the private release. Extract it outside this thin
 repository. `game.toml` locks each platform's executable, frozen source, AOT,
@@ -45,10 +51,14 @@ private profiles and executables are not committed to Git.
 
 ```text
 python tools/build.py --source <Windows-Source-folder> --platform windows --verify-only
-python tools/build.py --source <Windows-Source-folder> --platform windows
+python tools/build.py --source <Windows-Source-folder> --output <fresh-Windows-build-folder> --platform windows
 python tools/build.py --source <Linux-Source-folder> --platform linux --verify-only
-python tools/build.py --source <Linux-Source-folder> --platform linux
+python tools/build.py --source <Linux-Source-folder> --output <fresh-Linux-build-folder> --platform linux
 ```
+
+The current builder verifies the admitted source kit, copies it to the requested
+private output and composes the pinned shared-service adapter before compiling.
+The original source kit and original ISO remain unchanged.
 
 Windows `Source/Build.cmd` requires Visual Studio2022 Community C++ tools,
 MSVC14.41.34120 and SDK10.0.22621.0, with bounded MP2/m1. Linux `Source/Build.sh`

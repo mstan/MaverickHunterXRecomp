@@ -61,6 +61,8 @@ ALLOWED_FILES = frozenset(
         "tools/mhx_widescreen.py",
     }
 )
+OPTIONAL_FILES = frozenset({'.gitmodules'})
+ENGINE_MODULE = r'\s*\[submodule "engine"\]\s+path\s*=\s*engine\s+url\s*=\s*https://github\.com/mstan/pspllr(?:\.git)?\s*'
 REVIEWED_ARTWORK = {"assets/boxart.jpg": (96252, "1dcaabefae73dcedb6ce0d0b8cd9faee1c47d67b47dac758e0f732d8226e8381")}
 MAX_TEXT_SIZE = 256 * 1024
 WINDOWS_ABSOLUTE = re.compile(r"^[A-Za-z]:[\\/]")
@@ -170,6 +172,8 @@ def _validate_text(path: str, data: bytes, source: str) -> None:
     ]
     if forbidden_controls:
         raise PurityError(f"{source} {path} contains binary control characters")
+    if path == '.gitmodules' and not re.fullmatch(ENGINE_MODULE, text):
+        raise PurityError('engine submodule must use its canonical repository')
     if path.endswith(".py"):
         try:
             ast.parse(text, filename=path)
@@ -205,8 +209,30 @@ def audit(root: Path) -> None:
     visible = _paths(
         _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     )
+    stage_records = _git(root, "ls-files", "--stage", "-z").split(b"\0")
+    links = {}
+    for record in stage_records:
+        if not record:
+            continue
+        metadata, raw_path = record.split(b"\t", 1)
+        mode, object_id, stage = metadata.decode('ascii').split()
+        path = raw_path.decode('utf-8', 'strict').replace('\\', '/')
+        if mode == '160000' and path == 'engine' and stage == '0':
+            links[path] = object_id
+        elif stage != '0' or mode not in {'100644', '100755'}:
+            raise PurityError(f'index entry {path} is not an ordinary stage-0 file')
+    if links:
+        modules = root / '.gitmodules'
+        if not modules.is_file() or modules.is_symlink():
+            raise PurityError('engine gitlink needs ordinary .gitmodules')
+        text = modules.read_text(encoding='utf-8')
+        if not re.fullmatch(ENGINE_MODULE, text):
+            raise PurityError('engine submodule must use its canonical repository')
+        pins = re.findall(r'^sha = ([0-9a-f]{40})$', (root/'psprecomp.pin').read_text(), re.M)
+        if pins != [links['engine']]:
+            raise PurityError('engine gitlink and psprecomp.pin disagree')
     missing = sorted(ALLOWED_FILES - visible)
-    forbidden = sorted(visible - ALLOWED_FILES)
+    forbidden = sorted(visible - ALLOWED_FILES - OPTIONAL_FILES - links.keys())
     if missing or forbidden:
         details: list[str] = []
         if missing:
@@ -216,17 +242,7 @@ def audit(root: Path) -> None:
         raise PurityError("; ".join(details))
 
     tracked = _paths(_git(root, "ls-files", "-z", "--cached"))
-    stage_records = _git(root, "ls-files", "--stage", "-z").split(b"\0")
-    for record in stage_records:
-        if not record:
-            continue
-        metadata, raw_path = record.split(b"\t", 1)
-        mode, _object_id, stage = metadata.decode("ascii").split()
-        path = raw_path.decode("utf-8", "strict").replace("\\", "/")
-        if stage != "0" or mode not in {"100644", "100755"}:
-            raise PurityError(f"index entry {path} is not an ordinary stage-0 file")
-
-    for relative in sorted(ALLOWED_FILES):
+    for relative in sorted(ALLOWED_FILES | (visible & OPTIONAL_FILES)):
         worktree_path = root / relative
         if worktree_path.is_symlink() or not worktree_path.is_file():
             raise PurityError(f"worktree entry {relative} is not a non-symlink regular file")
