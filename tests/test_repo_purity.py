@@ -66,6 +66,26 @@ class RepositoryPurityTests(unittest.TestCase):
             AUDITOR.portable_path("C:/Users/PathRegression/build"),
         )
 
+    def test_accepts_only_matching_canonical_engine_gitlink(self) -> None:
+        revision = '1' * 40
+        (self.root / '.gitmodules').write_text(
+            '[submodule "engine"]\n\tpath = engine\n\turl = https://github.com/mstan/pspllr.git\n')
+        (self.root / 'psprecomp.pin').write_text('sha = ' + revision + '\n')
+        subprocess.run(['git', '-C', str(self.root), 'update-index', '--add', '--cacheinfo',
+                        '160000,' + revision + ',engine'], check=True)
+        self.assertEqual(self.run_audit().returncode, 0)
+        (self.root / 'psprecomp.pin').write_text('sha = ' + '2' * 40 + '\n')
+        result = self.run_audit()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('gitlink and psprecomp.pin disagree', result.stderr)
+
+    def test_rejects_unreviewed_nested_repository(self) -> None:
+        subprocess.run(['git', '-C', str(self.root), 'update-index', '--add', '--cacheinfo',
+                        '160000,' + '1' * 40 + ',unreviewed'], check=True)
+        result = self.run_audit()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('not an ordinary stage-0 file', result.stderr)
+
     def test_rejects_ambiguous_private_use_and_control_paths(self) -> None:
         with self.assertRaisesRegex(AUDITOR.PurityError, "ambiguous"):
             AUDITOR.portable_path("C:/Users/bad\uf041path")

@@ -1,2 +1,2 @@
-# Release engine source checkpoint; platform runtime build origins are separate in game.toml.
-sha = 743508b41d63490674b8aa3e57d2d619989ff7bc
+# Shared-service engine candidate; qualified released source/build origins remain separately recorded in game.toml.
+sha = 2949765599d03b2c7a97b9dc0302b9f48d090088
