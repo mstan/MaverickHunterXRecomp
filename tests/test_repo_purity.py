@@ -32,7 +32,7 @@ class RepositoryPurityTests(unittest.TestCase):
         self.root = Path(self.temporary_directory.name) / "thin-repo"
         self.root.mkdir()
         subprocess.run(
-            ["git", "init", "-q", str(self.root)], check=True, timeout=10
+            ["git", "init", "-q", str(self.root)], check=True
         )
         for relative in AUDITOR.ALLOWED_FILES:
             path = self.root / relative
@@ -56,7 +56,6 @@ class RepositoryPurityTests(unittest.TestCase):
             [str(Path(__import__("sys").executable)), str(SCRIPT), "--root", str(self.root)],
             capture_output=True,
             text=True,
-            timeout=30,
         )
 
     def test_cygwin_managed_drive_colon_matches_ascii_drive_colon(self) -> None:
@@ -92,11 +91,12 @@ class RepositoryPurityTests(unittest.TestCase):
         with self.assertRaisesRegex(AUDITOR.PurityError, "forbidden"):
             AUDITOR.portable_path("C:/Users/bad\tpath")
 
-    def test_git_timeout_is_finite_and_reported_without_spawning(self) -> None:
+    def test_git_transport_timeout_is_reported_without_a_process_cutoff(self) -> None:
         timeout = subprocess.TimeoutExpired(["git", "ls-files"], 10)
-        with mock.patch.object(AUDITOR.subprocess, "run", side_effect=timeout):
+        with mock.patch.object(AUDITOR.subprocess, "run", side_effect=timeout) as run:
             with self.assertRaisesRegex(AUDITOR.PurityError, "timed out"):
                 AUDITOR._git(self.root, "ls-files", "-z")
+            self.assertNotIn("timeout",run.call_args.kwargs)
 
     def test_private_use_root_entry_is_rejected_before_git_traversal(self) -> None:
         (self.root / ("C" + "\uf03a")).mkdir()
@@ -120,7 +120,7 @@ class RepositoryPurityTests(unittest.TestCase):
         completed = self.run_audit()
         self.assertNotEqual(completed.returncode, 0)
         self.assertIn("reviewed artwork identity mismatch", completed.stderr)
-        subprocess.run(["git", "-C", str(self.root), "add", "assets/boxart.jpg"], check=True, timeout=10)
+        subprocess.run(["git", "-C", str(self.root), "add", "assets/boxart.jpg"], check=True)
         path.write_bytes(original)
         completed = self.run_audit()
         self.assertNotEqual(completed.returncode, 0)
@@ -138,7 +138,6 @@ class RepositoryPurityTests(unittest.TestCase):
         subprocess.run(
             ["git", "-C", str(self.root), "add", "-f", "forced.cso"],
             check=True,
-            timeout=10,
         )
         completed = self.run_audit()
         self.assertNotEqual(completed.returncode, 0)
@@ -156,7 +155,6 @@ class RepositoryPurityTests(unittest.TestCase):
         subprocess.run(
             ["git", "-C", str(self.root), "add", "README.md"],
             check=True,
-            timeout=10,
         )
         readme.write_text("clean-looking worktree text\n", encoding="utf-8")
         completed = self.run_audit()

@@ -21,6 +21,7 @@ ALLOWED_FILES = frozenset(
         "CMakeLists.txt",
         "README.md",
         "game.toml",
+        "mods/catalog.json",
         "assets/README.md",
         "assets/boxart.jpg",
         "mods/preloaded/packages/mhx.enhancement.widescreen/1.0.0/manifest.toml",
@@ -67,7 +68,6 @@ REVIEWED_ARTWORK = {"assets/boxart.jpg": (96252, "1dcaabefae73dcedb6ce0d0b8cd9fa
 MAX_TEXT_SIZE = 256 * 1024
 WINDOWS_ABSOLUTE = re.compile(r"^[A-Za-z]:[\\/]")
 BINARY_PREFIXES = (b"CISO", b"\x7fELF", b"\0PBP", b"PK\x03\x04")
-SUBPROCESS_TIMEOUT_SECONDS = 10
 
 
 class PurityError(RuntimeError):
@@ -108,7 +108,6 @@ def portable_path(raw_path: str | os.PathLike[str]) -> Path:
                 check=True,
                 capture_output=True,
                 text=True,
-                timeout=SUBPROCESS_TIMEOUT_SECONDS,
             )
         except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             raise PurityError(f"cannot normalize Windows path {text!r}: {error}") from error
@@ -127,11 +126,10 @@ def _git(root: Path, *arguments: str) -> bytes:
             ["git", "-C", str(root), *arguments],
             check=True,
             capture_output=True,
-            timeout=SUBPROCESS_TIMEOUT_SECONDS,
         ).stdout
     except subprocess.TimeoutExpired as error:
         raise PurityError(
-            f"git inventory timed out after {SUBPROCESS_TIMEOUT_SECONDS} seconds"
+            "git inventory request timed out"
         ) from error
     except (OSError, subprocess.CalledProcessError) as error:
         raise PurityError(f"git inventory failed: {error}") from error

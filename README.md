@@ -103,3 +103,11 @@ The audit checks tracked, staged and unignored worktree bytes:
 python tools/audit_repo.py
 python -m unittest discover -s tests -p "test_*.py"
 ```
+
+## Shared launcher metadata
+
+`game.toml` owns the versioned PSP launcher descriptor. Use the pinned engine
+launcher bridge with `--target mhx-ulus10068-v1.01 --descriptor game.toml`; the
+engine normalizes image admission, title mods, cover provenance and the native
+save namespace from that manifest. Qualified runtime/source identities remain
+separate from this launcher metadata.
