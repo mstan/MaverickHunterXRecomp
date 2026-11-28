@@ -62,3 +62,18 @@ jit = false
 ir = false
 loading = "native"
 image_digest = "portable-sha256"
+
+# Engine launcher admission is normalized from this manifest; original input and
+# qualified runtime identities above remain independent contracts.
+[launcher]
+schema = "pspllr.title.v1"
+target = "mhx-ulus10068-v1.01"
+region = "USA"
+save_namespace = "mhx-ulus10068-v1.01"
+boot_target = "image"
+mod_catalog = "mods/catalog.json"
+hook_producer = "tools/mhx_widescreen.py"
+cover = "assets/boxart.jpg"
+cover_notice = "assets/README.md"
+diagnostic_recording = true
+widescreen_feature = "mhx.enhancement.widescreen"
