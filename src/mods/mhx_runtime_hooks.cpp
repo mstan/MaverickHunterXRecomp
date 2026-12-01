@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Title-owned bodies behind the engine's admission/vertex/report hook points.
+#include <cstdint>
 #include "Core/PspllrTitleHooks.h"
 #include "Common/Data/Format/JSONWriter.h"
 #include "GPU/Common/VertexDecoderCommon.h"
