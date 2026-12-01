@@ -56,9 +56,7 @@ ALLOWED_FILES = frozenset(
         "tests/mhx_storm_sky_contract.cpp",
         "tests/mhx_widescreen_contract.cpp",
         "tests/test_repo_purity.py",
-        "tests/test_checkpoint.py",
         "tools/audit_repo.py",
-        "tools/build.py",
         "tools/mhx_widescreen.py",
     }
 )

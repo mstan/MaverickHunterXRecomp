@@ -1,2 +1,2 @@
-# Shared-service engine candidate; qualified released source/build origins remain separately recorded in game.toml.
-sha = 10073b8156a04bb7ce27bb0755ea932574395ffe
+# Shared engine; merge engine PR before this title pin.
+sha = af0077d6cffc9a20484742c411a19d14af10827a
