@@ -11,7 +11,6 @@ TARGET = 'mhx-ulus10068-v1.01'
 IMAGE_SHA256 = 'da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27'
 IMAGE_BYTES = 470515712
 AOT = 'Core/MIPS/NativeXmbAot.inl'
-ENTRY = 'headless/Headless.cpp'
 HEADER = 'Core/MIPS/MhxWidescreen.h'
 ADMISSION_HEADER = 'Core/MIPS/MhxImageAdmission.h'
 HEADERS = {HEADER: 'mhx_widescreen.h', ADMISSION_HEADER: 'mhx_image_admission.h',
@@ -185,8 +184,8 @@ PAUSE_WORDS = (
 )
 
 
-def apply(files, root=None, loading_backend=None, *, guest_only=False):
-    """Return bytes for the exact pinned AOT edits plus the title-owned header."""
+def apply(files, root=None, loading_backend=None):
+    """Compose generated guest instructions and title-owned hook headers only."""
     result = dict(files)
     text = result[AOT].decode('utf-8')
     if 'MhxWidescreen::' in text:
@@ -299,185 +298,17 @@ if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
 '''.replace('@WORDS@',','.join(hex(w)+'u' for w in words)).replace(
             '@CYCLES@',' && '.join(f'cycleCache[{41787+i}]==1' for i in range(15)))
         text=text.replace(label,label+job,1)
-        if not guest_only:
-            subscriber='Core/Debugger/WebSocket/CPUCoreSubscriber.cpp'
-            report=result[subscriber].decode('utf-8')
-            report=('#include <atomic>\n#include "Core/MIPS/MhxLoading.h"\n'
-                    'namespace PspllrDigest { extern std::atomic<const char*> lastBackend; }\n'+report)
-            marker='        j.writeFloat("nativeCodeMisses",(double)NativeXmbAot::codeMisses);'
-            if report.count(marker)!=1:raise ValueError('Changed loading witness boundary')
-            report=report.replace(marker,marker+'''
-            j.writeString("mhxLoadingBackend",MhxLoading::Native?"native":"reference");
-            j.writeString("mhxImageHashBackend",PspllrDigest::lastBackend.load());
-            j.writeFloat("mhxLoadingJobs",(double)MhxLoading::jobs);
-            j.writeFloat("mhxLoadingBytes",(double)MhxLoading::bytes);
-            j.writeFloat("mhxLoadingInstructions",(double)MhxLoading::instructions);''',1)
-            result[subscriber]=report.encode('utf-8')
     result[AOT] = text.encode('utf-8')
-    if guest_only:
-        directory = Path(__file__).resolve().parents[1] / 'src/mods'
-        for destination, filename in HEADERS.items():
-            result[destination] = (directory / filename).read_bytes()
-        return result
-    entry = result[ENTRY].decode('utf-8')
-    include = '#include "Core/PspllrMods.h"'
-    # The owned-window generator and entry each include the core contract.
-    # Accept their current one/two identical includes, add ours only once.
-    if entry.count(include) not in (1, 2) or 'MhxImageAdmission.h' in entry:
-        raise ValueError('Unreviewed MHX entry include boundary')
-    entry = entry.replace(include, include + '\n#include "Core/MIPS/MhxImageAdmission.h"', 1)
-    loaded = '''    if (!PspllrMods::Load(s.modConfig, s.bootTarget == "vsh")) {
-        std::fprintf(stderr, "PSPLLR: invalid or unavailable mod/input selection\\n");
-        return 2;
-    }
-'''
-    if entry.count(loaded) != 1:
-        raise ValueError('Unreviewed MHX pre-core mod admission boundary')
-    admitted = '''    std::string mhxAdmissionReason;
-    if (!MhxWidescreen::AdmitImage(Path(s.image), PspllrMods::Get().widescreen, mhxAdmissionReason)) {
-        std::fprintf(stderr, "PSPLLR: %s\\n", mhxAdmissionReason.c_str());
-        return 2;
-    }
-'''
-    entry = entry.replace(loaded, loaded + admitted, 1)
-    result[ENTRY] = entry.encode('utf-8')
-    name = 'GPU/Common/DrawEngineCommon.cpp'
-    if name in result:
-        draw = result[name].decode('utf-8')
-    else:
-        if root is None:
-            raise ValueError('MHX backdrop producer requires its admitted donor source')
-        from xmb_build import git
-        draw = git(root, 'show', 'HEAD:' + name) + '\n'
-    anchor = '#include "Core/Config.h"'
-    if draw.count(anchor) != 1 or 'MhxWidescreen::Background(' in draw:
-        raise ValueError('Changed MHX backdrop include boundary')
-    draw = draw.replace(anchor, anchor + '\n#include <stdexcept>\n#include <string>\n'
-                        '#include "Core/MemMap.h"\n'
-                        '#include "Core/PspllrMods.h"\n#include "Core/MIPS/MhxWidescreen.h"', 1)
-    anchor = '\t\t\tdec->DecodeVerts(decodedPos, startPos, &dv.uvScale, count);'
-    if draw.count(anchor) != 1:
-        raise ValueError('Changed actual vertex decode boundary')
-    after = '''
-            const auto mhxFrame = PspllrMods::FrameView();
-            const MhxWidescreen::DialogueMaterial mhxMaterial{
-                gstate.isTextureMapEnabled(), gstate.texformat & 15u, gstate.texsize[0] & 0xffffffu,
-                gstate.texbufwidth[0] & 0xffffu, gstate.texmode & 0xffffffu,
-                gstate.clutformat & 0xffffffu, gstate.scissor1 & 0xfffffu, gstate.scissor2 & 0xfffffu};
-            double mhxConsumedAspect = 0;
-            if (!MhxWidescreen::Background(mhxFrame, dec->VertexType(),
-                    dec->VertexSize(), startPos, count, decodedPos, stride,
-                    dec->GetDecVtxFmt().posoff, gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix,
-                    &mhxConsumedAspect))
-                throw std::runtime_error("MHX backdrop art/transform cannot cover selected view: requested=" +
-                    std::to_string(mhxFrame.aspect) + " projection=" +
-                    std::to_string(gstate.projMatrix[0] ? double(gstate.projMatrix[5])/gstate.projMatrix[0] : 0.0) +
-                    " batch=" + std::to_string(count) + " view=" +
-                    std::to_string(gstate.viewMatrix[9]) + "," + std::to_string(gstate.viewMatrix[10]) + "," +
-                    std::to_string(gstate.viewMatrix[11]));
-            if (mhxConsumedAspect > 0) PspllrMods::SetSceneAspect(mhxConsumedAspect, true);
-            double mhxSkyAspect = 0;
-            if (!MhxWidescreen::SparkBackdrop(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
-                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
-                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
-                throw std::runtime_error("Incompatible MHX Spark background plane");
-            if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
-            mhxSkyAspect = 0;
-            if (!MhxWidescreen::ChillSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
-                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
-                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
-                throw std::runtime_error("Incompatible MHX Chill sky gradient");
-            if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
-            mhxSkyAspect = 0;
-            if (!MhxWidescreen::BoomerSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
-                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
-                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
-                throw std::runtime_error("Incompatible MHX Kuwanger far sheet");
-            if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
-            mhxSkyAspect = 0;
-            if (!MhxWidescreen::LaunchSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
-                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
-                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxSkyAspect))
-                throw std::runtime_error("Incompatible MHX Launch sky layer");
-            if (mhxSkyAspect > 0) PspllrMods::SetSceneAspect(mhxSkyAspect, true);
-            double mhxStingAspect = 0;
-            if (!MhxWidescreen::StingBackdrop(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
-                    gstate.texwrap & 0xffffffu, gstate.texmapmode & 0xffffffu,
-                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
-                    dec->GetDecVtxFmt().posoff, dec->GetDecVtxFmt().uvoff, dec->GetDecVtxFmt().uvfmt,
-                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxStingAspect))
-                throw std::runtime_error("Incompatible MHX Sting backdrop layer");
-            if (mhxStingAspect > 0) PspllrMods::SetSceneAspect(mhxStingAspect, true);
-            double mhxStormSkyAspect = 0;
-            if (!MhxWidescreen::StormSky(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
-                    gstate.texmapmode & 0xffffffu, dec->VertexType(), dec->VertexSize(), startPos, count,
-                    decodedPos, stride, dec->GetDecVtxFmt().posoff, gstate.worldMatrix, gstate.viewMatrix,
-                    gstate.projMatrix, &mhxStormSkyAspect))
-                throw std::runtime_error("Incompatible MHX Storm sky gradient");
-            if (mhxStormSkyAspect > 0) PspllrMods::SetSceneAspect(mhxStormSkyAspect, true);
-            double mhxCloudAspect = 0;
-            if (!MhxWidescreen::StormClouds(mhxFrame, Memory::ReadUnchecked_U32(0x08a2784cu), mhxMaterial,
-                    gstate.texwrap & 0xffffffu, gstate.texmapmode & 0xffffffu,
-                    dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
-                    dec->GetDecVtxFmt().posoff, dec->GetDecVtxFmt().uvoff, dec->GetDecVtxFmt().uvfmt,
-                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxCloudAspect))
-                throw std::runtime_error("Incompatible MHX Storm cloud plate");
-            if (mhxCloudAspect > 0) PspllrMods::SetSceneAspect(mhxCloudAspect, true);
-            double mhxWarningAspect = 0;
-            if (!MhxWidescreen::WarningFlash(mhxFrame, mhxMaterial, dec->VertexType(),
-                    dec->VertexSize(), startPos, count, decodedPos, stride, dec->GetDecVtxFmt().posoff,
-                    gstate.worldMatrix, gstate.viewMatrix, gstate.projMatrix, &mhxWarningAspect))
-                throw std::runtime_error("Incompatible MHX WARNING flash geometry");
-            if (mhxWarningAspect > 0) PspllrMods::SetSceneAspect(mhxWarningAspect, true);
-            if (MhxWidescreen::Active(mhxFrame) && (dec->VertexType() & 0x00ffffffu) == 0x80011eu) {
-                double mhxUIConsumedAspect = 0;
-                const unsigned mhxPauseScene = Memory::ReadUnchecked_U8(0x08a27850u);
-                const unsigned mhxPauseController = Memory::ReadUnchecked_U8(0x08a32870u);
-                const u32 mhxPlayer = Memory::ReadUnchecked_U32(0x08a27a00u);
-                const bool mhxPauseDomain = MhxWidescreen::PausePresentation(mhxPauseScene,mhxPauseController);
-                const bool mhxEscapePause = mhxPauseDomain && mhxPauseScene==11;
-                if (mhxEscapePause && !@ESCAPE_CODE@)
-                    throw std::runtime_error("Incompatible MHX original Escape transition");
-                const bool mhxHudDomain = mhxPauseScene <= 12 && (mhxEscapePause ||
-                    (Memory::IsRAMAddress(mhxPlayer) && Memory::IsValid4AlignedRange(mhxPlayer, 0x38u)));
-                const bool mhxStaticBriefing = mhxPauseScene == 9 && mhxPlayer == 0;
-                bool mhxDialogueHandled = false;
-                if (!MhxWidescreen::DialogueUI(mhxFrame, mhxPauseDomain, mhxMaterial,
-                        dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
-                        dec->GetDecVtxFmt().posoff, gstate.projMatrix, mhxDialogueHandled, &mhxUIConsumedAspect,
-                        mhxStaticBriefing))
-                    throw std::runtime_error("Incompatible MHX dialogue geometry/material");
-                const bool mhxHudBatch = mhxHudDomain && mhxMaterial.textured && mhxMaterial.format == 4 &&
-                    mhxMaterial.size == 0x708 && mhxMaterial.bufferWidth == 256 && mhxMaterial.mode == 1 &&
-                    mhxMaterial.clut == 0xff03;
-                if (!mhxDialogueHandled && (mhxHudBatch || mhxPauseDomain) &&
-                    !MhxWidescreen::FrameUI(mhxFrame, mhxPauseScene, mhxPauseController, mhxHudBatch,
-                        mhxHudBatch && @HUD_WORDS@,
-                        mhxPauseDomain && @PAUSE_WORDS@,
-                        dec->VertexType(), dec->VertexSize(), startPos, count, decodedPos, stride,
-                        dec->GetDecVtxFmt().posoff, gstate.projMatrix, &mhxUIConsumedAspect, &mhxMaterial))
-                    throw std::runtime_error("Incompatible MHX HUD/pause UI geometry/code");
-                if (mhxUIConsumedAspect > 0)
-                    PspllrMods::SetSceneAspect(mhxUIConsumedAspect, mhxDialogueHandled && mhxStaticBriefing);
-            }'''
-    after = after.replace('@PAUSE_WORDS@', 'MhxWidescreen::PauseOriginalCode({' + ', '.join(
-        f'Memory::ReadUnchecked_U32(0x{pc:08x}u)' for pc, _ in PAUSE_WORDS) + '})')
-    after = after.replace('@ESCAPE_CODE@',_ESCAPE_CODE)
-    after = after.replace('@HUD_WORDS@', 'MhxWidescreen::HudOriginalCode({' + ', '.join(
-        f'Memory::ReadUnchecked_U32(0x{pc:08x}u)' for pc, _ in HUD_WORDS) + '})')
-    result[name] = draw.replace(anchor, anchor + after, 1).encode('utf-8')
     directory = Path(__file__).resolve().parents[1] / 'src/mods'
     for destination, filename in HEADERS.items():
         result[destination] = (directory / filename).read_bytes()
-    if loading_backend != 'native':
-        name='Core/MIPS/MhxLoading.h'
-        result[name]=result[name].replace(b'inline constexpr bool Native=true;',b'inline constexpr bool Native=false;')
     if loading_backend == 'reference':
-        name='Core/PspllrDigest.h'
-        result[name]=result[name].replace(b'inline constexpr bool Native=true;',b'inline constexpr bool Native=false;')
+        name = 'Core/MIPS/MhxLoading.h'
+        result[name] = result[name].replace(b'inline constexpr bool Native=true;', b'inline constexpr bool Native=false;')
     return result
+
 
 
 def apply_guest(generated):
     """Compose title instruction hooks only; host adapters use shared hook points."""
-    return apply({AOT: generated}, loading_backend='native', guest_only=True)
+    return apply({AOT: generated}, loading_backend='native')

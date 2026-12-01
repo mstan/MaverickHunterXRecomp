@@ -12,8 +12,8 @@ namespace PspllrTitleHooks {
 inline bool AdmitImage(const std::string &image, std::string &reason) {
     return MhxWidescreen::AdmitImage(Path(image), PspllrMods::Get().widescreen, reason);
 }
-template<class Decoder, class Position>
-inline void Decoded(Decoder *dec, int startPos, int count, Position decodedPos, int stride) {
+template<class Decoder, class Source, class Position>
+inline void Decoded(Decoder *dec, Source startPos, int count, Position decodedPos, int stride) {
 
             const auto mhxFrame = PspllrMods::FrameView();
             const MhxWidescreen::DialogueMaterial mhxMaterial{
