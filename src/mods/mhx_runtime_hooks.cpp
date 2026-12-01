@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Title-owned bodies behind the engine's admission/vertex/report hook points.
-#pragma once
+#include "Core/PspllrTitleHooks.h"
+#include "Common/Data/Format/JSONWriter.h"
+#include "GPU/Common/VertexDecoderCommon.h"
 #include <stdexcept>
 #include <string>
 #include "Core/MemMap.h"
@@ -9,11 +11,10 @@
 #include "Core/MIPS/MhxImageAdmission.h"
 #include "GPU/GPUState.h"
 namespace PspllrTitleHooks {
-inline bool AdmitImage(const std::string &image, std::string &reason) {
+bool AdmitImage(const std::string &image, std::string &reason) {
     return MhxWidescreen::AdmitImage(Path(image), PspllrMods::Get().widescreen, reason);
 }
-template<class Decoder, class Source, class Position>
-inline void Decoded(Decoder *dec, Source startPos, int count, Position decodedPos, int stride) {
+void Decoded(const VertexDecoder *dec, const u8 *startPos, int count, u8 *decodedPos, int stride) {
 
             const auto mhxFrame = PspllrMods::FrameView();
             const MhxWidescreen::DialogueMaterial mhxMaterial{
@@ -117,7 +118,7 @@ inline void Decoded(Decoder *dec, Source startPos, int count, Position decodedPo
                     PspllrMods::SetSceneAspect(mhxUIConsumedAspect, mhxDialogueHandled && mhxStaticBriefing);
             }
 }
-template<class Writer> inline void Report(Writer &j) {
+void Report(json::JsonWriter &j) {
     j.writeString("mhxLoadingBackend",MhxLoading::Native?"native":"reference");
     j.writeString("mhxImageHashBackend",PspllrDigest::lastBackend.load());
     j.writeFloat("mhxLoadingJobs",(double)MhxLoading::jobs);

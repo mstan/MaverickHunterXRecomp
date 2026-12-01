@@ -15,7 +15,7 @@ HEADER = 'Core/MIPS/MhxWidescreen.h'
 ADMISSION_HEADER = 'Core/MIPS/MhxImageAdmission.h'
 HEADERS = {HEADER: 'mhx_widescreen.h', ADMISSION_HEADER: 'mhx_image_admission.h',
            'Core/MIPS/MhxLoading.h': 'mhx_loading.h',
-           'Core/PspllrConsumerHooks.h': 'mhx_runtime_hooks.h'}
+           'Core/PspllrConsumerHooks.cpp': 'mhx_runtime_hooks.cpp'}
 
 # Shared read-only entry predicate for the look-at and BOTH activation views.
 # No wall/guest timer or synthetic readiness flag replaces original player mode.
