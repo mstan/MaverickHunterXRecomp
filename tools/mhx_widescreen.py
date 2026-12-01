@@ -15,7 +15,8 @@ ENTRY = 'headless/Headless.cpp'
 HEADER = 'Core/MIPS/MhxWidescreen.h'
 ADMISSION_HEADER = 'Core/MIPS/MhxImageAdmission.h'
 HEADERS = {HEADER: 'mhx_widescreen.h', ADMISSION_HEADER: 'mhx_image_admission.h',
-           'Core/MIPS/MhxLoading.h': 'mhx_loading.h'}
+           'Core/MIPS/MhxLoading.h': 'mhx_loading.h',
+           'Core/PspllrConsumerHooks.h': 'mhx_runtime_hooks.h'}
 
 # Shared read-only entry predicate for the look-at and BOTH activation views.
 # No wall/guest timer or synthetic readiness flag replaces original player mode.
@@ -184,7 +185,7 @@ PAUSE_WORDS = (
 )
 
 
-def apply(files, root=None, loading_backend=None):
+def apply(files, root=None, loading_backend=None, *, guest_only=False):
     """Return bytes for the exact pinned AOT edits plus the title-owned header."""
     result = dict(files)
     text = result[AOT].decode('utf-8')
@@ -298,20 +299,26 @@ if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
 '''.replace('@WORDS@',','.join(hex(w)+'u' for w in words)).replace(
             '@CYCLES@',' && '.join(f'cycleCache[{41787+i}]==1' for i in range(15)))
         text=text.replace(label,label+job,1)
-        subscriber='Core/Debugger/WebSocket/CPUCoreSubscriber.cpp'
-        report=result[subscriber].decode('utf-8')
-        report=('#include <atomic>\n#include "Core/MIPS/MhxLoading.h"\n'
-                'namespace PspllrDigest { extern std::atomic<const char*> lastBackend; }\n'+report)
-        marker='        j.writeFloat("nativeCodeMisses",(double)NativeXmbAot::codeMisses);'
-        if report.count(marker)!=1:raise ValueError('Changed loading witness boundary')
-        report=report.replace(marker,marker+'''
-        j.writeString("mhxLoadingBackend",MhxLoading::Native?"native":"reference");
-        j.writeString("mhxImageHashBackend",PspllrDigest::lastBackend.load());
-        j.writeFloat("mhxLoadingJobs",(double)MhxLoading::jobs);
-        j.writeFloat("mhxLoadingBytes",(double)MhxLoading::bytes);
-        j.writeFloat("mhxLoadingInstructions",(double)MhxLoading::instructions);''',1)
-        result[subscriber]=report.encode('utf-8')
+        if not guest_only:
+            subscriber='Core/Debugger/WebSocket/CPUCoreSubscriber.cpp'
+            report=result[subscriber].decode('utf-8')
+            report=('#include <atomic>\n#include "Core/MIPS/MhxLoading.h"\n'
+                    'namespace PspllrDigest { extern std::atomic<const char*> lastBackend; }\n'+report)
+            marker='        j.writeFloat("nativeCodeMisses",(double)NativeXmbAot::codeMisses);'
+            if report.count(marker)!=1:raise ValueError('Changed loading witness boundary')
+            report=report.replace(marker,marker+'''
+            j.writeString("mhxLoadingBackend",MhxLoading::Native?"native":"reference");
+            j.writeString("mhxImageHashBackend",PspllrDigest::lastBackend.load());
+            j.writeFloat("mhxLoadingJobs",(double)MhxLoading::jobs);
+            j.writeFloat("mhxLoadingBytes",(double)MhxLoading::bytes);
+            j.writeFloat("mhxLoadingInstructions",(double)MhxLoading::instructions);''',1)
+            result[subscriber]=report.encode('utf-8')
     result[AOT] = text.encode('utf-8')
+    if guest_only:
+        directory = Path(__file__).resolve().parents[1] / 'src/mods'
+        for destination, filename in HEADERS.items():
+            result[destination] = (directory / filename).read_bytes()
+        return result
     entry = result[ENTRY].decode('utf-8')
     include = '#include "Core/PspllrMods.h"'
     # The owned-window generator and entry each include the core contract.
@@ -469,3 +476,8 @@ if (MhxLoading::Native && !checks && !observing && !NativeXmbProfile::enabled &&
         name='Core/PspllrDigest.h'
         result[name]=result[name].replace(b'inline constexpr bool Native=true;',b'inline constexpr bool Native=false;')
     return result
+
+
+def apply_guest(generated):
+    """Compose title instruction hooks only; host adapters use shared hook points."""
+    return apply({AOT: generated}, loading_backend='native', guest_only=True)

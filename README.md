@@ -18,7 +18,7 @@ recursive clone so the shared dependencies are available:
 ```powershell
 git clone --recurse-submodules https://github.com/mstan/MaverickHunterXRecomp.git
 cd MaverickHunterXRecomp
-./engine/build.ps1 -Title ./game.toml -Output ./build/app
+./engine/build.ps1 -Title ./game.toml -Image D:/MyGames/MaverickHunterX.iso -Output ./build/app
 ```
 
 This is the engine's quick MinGW profile, with no Release, LTO or PGO step.
@@ -27,13 +27,15 @@ all titles use that cache. On Windows with G: available it defaults to
 `G:/Caches/pspllr`. See the engine's build documentation for named reference and
 stop-on-miss QA selections.
 
-`game.toml` declares the SHA256-pinned complete corresponding-source dependency.
-The engine downloads and verifies it, then composes current engine policy and
-shared services in the build tree. Generated sources stay outside Git. The
-source distribution is a required input: regeneration from only an ISO is not
-yet established. The original source archive and original image remain unchanged.
-The qualified historical binaries and their identities remain separate from
-newly compiled builds.
+The engine generates the guest code from the original ISO, using the address
+and extent guide in `recompile-coverage.json`. It extracts, decrypts, relocates
+and binds the three required modules in the build tree. The title's producer
+composes instruction hooks there; hook bodies compile from `src/mods`.
+No release source archive or captured memory is a build input. The host runtime
+comes from pinned upstream source plus the engine's committed patches.
+Generated code stays outside Git and the original ISO stays read-only.
+Use the engine's optional `-SourceArchive` argument to produce corresponding
+source as a release output.
 
 ## Play
 
