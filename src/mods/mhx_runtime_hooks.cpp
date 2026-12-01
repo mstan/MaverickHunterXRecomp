@@ -9,6 +9,7 @@
 #include "Core/PspllrMods.h"
 #include "Core/MIPS/MhxWidescreen.h"
 #include "Core/MIPS/MhxImageAdmission.h"
+#include "Core/MIPS/MhxLoading.h"
 #include "GPU/GPUState.h"
 namespace PspllrTitleHooks {
 bool AdmitImage(const std::string &image, std::string &reason) {
