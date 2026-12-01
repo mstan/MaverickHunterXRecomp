@@ -16,7 +16,7 @@ id = "widescreen"
 name = "Widescreen"
 description = "Expand the game view and keep its HUD at the appropriate edges."
 group = "Display"
-default_enabled = false
+default_enabled = true
 
 [[option]]
 feature = "widescreen"
