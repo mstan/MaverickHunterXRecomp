@@ -4,31 +4,60 @@
     {
       "id": "mhx.example.ram-camera",
       "title": "Camera offset: RAM example",
-      "description": "Lowers camera framing through a guarded guest-RAM write. Optional mod-plan example.",
+      "description": "Changes camera framing through a guarded guest-RAM write. Optional mod-plan example.",
       "phase": "frame",
       "conditions": [
-        {"address": 144865356, "expected": {"u32": 1}},
-        {"address": 144865792, "nonzero": true}
+        {
+          "address": 144865356,
+          "expected": {
+            "u32": 0
+          }
+        },
+        {
+          "address": 144865792,
+          "nonzero": true
+        },
+        {
+          "address": 144865360,
+          "expected": {
+            "u32": 3
+          }
+        }
       ],
       "patches": [
         {
-          "space": "ram", "address": 144865512,
-          "expected_from": {"module": "IrregularHunterX", "address": 142630244, "decode": "lui-f32"},
-          "replacement": {"f32": -90.0}
+          "space": "ram",
+          "address": 144865512,
+          "expected_from": {
+            "module": "IrregularHunterX",
+            "address": 142630244,
+            "decode": "lui-f32"
+          },
+          "replacement": {
+            "f32": -90.0
+          }
         }
       ],
-      "hooks": ["psp.frame-observer"]
+      "hooks": [
+        "psp.frame-observer"
+      ]
     },
     {
       "id": "mhx.example.image-camera",
       "title": "Camera offset: image example",
-      "description": "Raises camera framing by patching the loaded camera initializer. The original ISO stays unchanged.",
+      "description": "Changes camera framing by patching the loaded camera initializer. The original ISO stays unchanged.",
       "phase": "boot",
       "patches": [
         {
-          "space": "image", "address": 142630244,
-          "expected_from": {"module": "IrregularHunterX", "address": 142630244},
-          "replacement": {"lui_f32": 220.0}
+          "space": "image",
+          "address": 142630244,
+          "expected_from": {
+            "module": "IrregularHunterX",
+            "address": 142630244
+          },
+          "replacement": {
+            "lui_f32": 220.0
+          }
         }
       ],
       "overlays": [
