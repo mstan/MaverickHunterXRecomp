@@ -24,12 +24,7 @@ sha256 = "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27"
 
 [build]
 executable = "MaverickHunterX"
-
-[build.source]
-repository = "mstan/MaverickHunterXRecomp"
-tag = "v0.2.1"
-asset = "MaverickHunterXRecomp-windows-source-0.2.1.zip"
-sha256 = "c8764925a79c68d6885f370d895a38ac7d3da3c0c8e441dec97d7211de4322d6"
+coverage = "recompile-coverage.json"
 
 [qualified]
 build_origin = "4f39b41a623de8c473cd3c00c92f39823c656bf0"
