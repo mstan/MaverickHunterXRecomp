@@ -40,7 +40,7 @@ source as a release output.
 The engine's `-Profile release` setting builds an optimized player. After the
 engine and title pins are merged, add `-Package path/to/player.zip` to make the
 Windows release archive; quick trees are refused. Linux uses
-`python3 engine/tools/pspref/native_build.py --title game.toml --image path/to/original.iso --profile release --output build/app --package path/to/player.tar.gz`.
+`python3 engine/tools/pspref/native_build.py --title game.toml --image path/to/original.iso --profile release --output build/app --package path/to/player.run`.
 Its player package includes Python and the required runtime libraries.
 
 ## Play
