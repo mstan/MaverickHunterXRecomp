@@ -65,3 +65,7 @@ The RAM example also enables a trusted frame observer; the image example
 provides an authored memory-backed text overlay at `disc0:/PSPLLR-MOD.txt`.
 Restart Play after changing a plan. See the pinned engine's
 [mod-plan format](engine/docs/MOD-PLANS.md).
+
+The RAM example uses an extreme camera value and can change which scenes and
+code paths are reached. Its instruction counts describe that changed route;
+they are not a performance comparison with an unmodified run.
