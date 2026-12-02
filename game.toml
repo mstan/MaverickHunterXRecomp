@@ -25,6 +25,7 @@ sha256 = "da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27"
 [build]
 executable = "MaverickHunterX"
 coverage = "recompile-coverage.json"
+mod_plans = "mods/plans.json"
 
 [qualified]
 build_origin = "4f39b41a623de8c473cd3c00c92f39823c656bf0"
