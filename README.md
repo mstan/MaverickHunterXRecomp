@@ -37,12 +37,20 @@ Generated code stays outside Git and the original ISO stays read-only.
 Use the engine's optional `-SourceArchive` argument to produce corresponding
 source as a release output.
 
+The engine's `-Profile release` setting builds an optimized player. After the
+engine and title pins are merged, add `-Package path/to/player.zip` to make the
+Windows release archive; quick trees are refused. Linux uses
+`python3 engine/tools/pspref/native_build.py --title game.toml --image path/to/original.iso --profile release --output build/app --package path/to/player.run`.
+Its player package includes Python and the required runtime libraries.
+
 ## Play
 
 Open `build/app/MaverickHunterX.exe` and select your original USA v1.01 UMD ISO.
 It is 470,515,712 bytes with SHA256
 `da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27`.
 Original game/firmware images are external inputs and are never shipped.
+The admitted image path is reused from the shared per-user PSP image library
+when a new profile needs it. No separate firmware image is required for MHX.
 
 The shared recomp-ui menu includes Mods. Fresh profiles enable Widescreen with
 Fit to screen; 16:9, 21:9 and 32:9 are available. Turning Widescreen off restores
