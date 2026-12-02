@@ -54,3 +54,14 @@ Normal launches use a window and normal audio. Native Memory Stick saves,
 settings and optional recordings live in `UserData`, or the directory selected
 by `PSPLLR_PROFILE`; preserve them when updating. Disposable save states are
 specific to their build.
+
+## Optional mod-plan examples
+
+The Mods page includes two camera examples, both off by default: a guarded
+RAM camera offset and a loaded-image camera initializer patch. Enable one at
+a time. Their expected bytes are generated from the original ISO by the
+engine's tracked build command; no extracted game bytes are stored here.
+The RAM example also enables a trusted frame observer; the image example
+provides an authored memory-backed text overlay at `disc0:/PSPLLR-MOD.txt`.
+Restart Play after changing a plan. See the pinned engine's
+[mod-plan format](engine/docs/MOD-PLANS.md).
