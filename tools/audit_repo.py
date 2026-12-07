@@ -19,7 +19,18 @@ ALLOWED_FILES = frozenset(
     {
         ".gitignore",
         "CMakeLists.txt",
+        "LICENSE",
+        "LICENSES/GPL-3.0.txt",
+        "LICENSING.md",
         "README.md",
+        "recompile-coverage.json",
+        "mods/plans.json",
+        "src/mods/mhx_runtime_hooks.cpp",
+        "docs/images/mhx-internal-4x.png",
+        "docs/images/mhx-launcher.png",
+        "docs/images/mhx-native-1x.png",
+        "docs/images/mhx-ultrawide-21x9.png",
+        "docs/images/mhx-widescreen.png",
         "game.toml",
         "mods/catalog.json",
         "assets/README.md",
@@ -62,7 +73,15 @@ ALLOWED_FILES = frozenset(
 )
 OPTIONAL_FILES = frozenset({'.gitmodules'})
 ENGINE_MODULE = r'\s*\[submodule "engine"\]\s+path\s*=\s*engine\s+url\s*=\s*https://github\.com/mstan/pspllr(?:\.git)?\s*'
-REVIEWED_ARTWORK = {"assets/boxart.jpg": (96252, "1dcaabefae73dcedb6ce0d0b8cd9faee1c47d67b47dac758e0f732d8226e8381")}
+REVIEWED_ARTWORK = {
+    "assets/boxart.jpg": (96252, "1dcaabefae73dcedb6ce0d0b8cd9faee1c47d67b47dac758e0f732d8226e8381"),
+    # README screenshots captured from the recompiled game; reviewed by identity.
+    "docs/images/mhx-internal-4x.png": (310087, "43442f569916d7c6e7caa1fc8231f04afe197ce9b3e1b59f263c07ead3bf8294"),
+    "docs/images/mhx-launcher.png": (135138, "e2e17e319681830fe992980321621ae974828f87fb0603c4d16a44d63266333a"),
+    "docs/images/mhx-native-1x.png": (61735, "1fe31dc137480079310a8a6ecd0d0d06be0c7302840b23813512f5a2aac568f5"),
+    "docs/images/mhx-ultrawide-21x9.png": (1251805, "96c77b8d2b295eed17d9889e5e75f5b1fd19087ac23be592cb086ed28b657f0e"),
+    "docs/images/mhx-widescreen.png": (875139, "8097151e8b9d239ff8704985880d3817c14fc2e4269e503a502c8cad37d5460c"),
+}
 MAX_TEXT_SIZE = 256 * 1024
 WINDOWS_ABSOLUTE = re.compile(r"^[A-Za-z]:[\\/]")
 BINARY_PREFIXES = (b"CISO", b"\x7fELF", b"\0PBP", b"PK\x03\x04")

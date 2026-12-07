@@ -103,3 +103,7 @@ This project contains no Capcom game data, and no Sony firmware. You must
 supply your own legally obtained copy of the game. Mega Man and Maverick Hunter
 X are trademarks of Capcom. This project is not affiliated with or endorsed by
 Capcom or Sony.
+
+Original files in this repository are licensed under the PolyForm
+Noncommercial License 1.0.0, except the GPL-3.0 title hooks that compile into
+the engine runtime. See [LICENSING.md](LICENSING.md).
