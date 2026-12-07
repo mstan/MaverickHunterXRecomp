@@ -1,79 +1,105 @@
-# MaverickHunterXRecomp
+> [!NOTE]
+> A special thank you to Thomu for his generous support towards the project's development.
 
-Mega Man Maverick Hunter X, USA v1.01 / ULUS10068, using
-[PSPLLR](https://github.com/mstan/pspllr). This repository holds title data,
-image admission and title hooks. The engine owns the launcher, build and packaging.
+# Mega Man Maverick Hunter X Recompiled
 
-The native AOT/HLE path is the default. Instructions without native coverage
-run on the linked interpreter, are counted and reported, and play continues.
-JIT/IR remain disabled. This supports the declared title revision; it does not
-make arbitrary PSP images playable.
+Mega Man Maverick Hunter X (PSP) running as a native Windows and Linux
+application, with widescreen, higher internal resolutions and controller
+support. Built on [PSPLLR](https://github.com/mstan/pspllr), a PSP static
+recompiler.
 
-## Build
+**[Download the latest release](https://github.com/mstan/MaverickHunterXRecomp/releases/latest)**
 
-Install Python 3.11+, Git, authenticated GitHub CLI, and MSYS2 with MinGW x64
-GCC, CMake, Ninja, ccache and SDL2, plus MSYS bash/make and cmp. Use an HTTPS
-recursive clone so the shared dependencies are available:
+<p align="center">
+  <img src="docs/images/mhx-widescreen.png" width="880" alt="Maverick Hunter X in widescreen">
+</p>
+
+> **Early preview.** The game is playable, but it has not been verified from
+> start to finish. Expect rough edges, and please report problems in
+> [Issues](https://github.com/mstan/MaverickHunterXRecomp/issues).
+
+## Features
+
+- **Widescreen**, on by default. Fit to screen follows your window size; fixed
+  16:9, 21:9 and 32:9 views are also available. Turn it off for the original
+  PSP picture.
+- **Higher internal resolution** (2x, 3x or 4x) and optional supersampling.
+- Resizable window, keyboard and XInput controllers.
+- Native PSP saves, kept separate from the application so updates don't touch
+  them.
+- Windows, and Linux (a self-contained `.run`, also started on Steam Deck).
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/mhx-native-1x.png" width="430" alt="Native PSP resolution">
+      <br><b>Native resolution (1x)</b>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/mhx-internal-4x.png" width="430" alt="4x internal resolution">
+      <br><b>4x internal resolution</b>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/mhx-ultrawide-21x9.png" width="880" alt="Maverick Hunter X at 21:9">
+  <br><b>21:9 ultrawide</b>
+</p>
+
+<p align="center">
+  <img src="docs/images/mhx-launcher.png" width="560" alt="The launcher">
+  <br><b>The launcher: pick your ISO, controls and mods</b>
+</p>
+
+## What you need
+
+Your own copy of **Mega Man Maverick Hunter X, USA v1.01 (ULUS10068)** as an
+`.iso` file. No game data is included with this project.
+
+| | |
+|---|---|
+| Size | 470,515,712 bytes |
+| SHA-256 | `da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27` |
+
+Compressed images (`.cso`) must be converted back to `.iso` first.
+
+## Playing
+
+1. Download and extract the release for your platform.
+2. Open **MaverickHunterX** (`MaverickHunterX.exe` on Windows; on Linux, mark
+   the `.run` executable and start it).
+3. Select your ISO and press **Play**.
+
+Options such as widescreen, internal resolution and controls are under
+**Mods** and the settings pages in the launcher.
+
+**Keyboard:** arrows = D-pad, X = Cross, A = Circle, Z = Square, S = Triangle,
+Q / W = L / R, Enter = Start, Right Shift = Select.
+
+Saves and settings live in the `UserData` folder next to the application.
+Keep it when you update. The launcher remembers your ISO, so you only pick it
+once.
+
+## Building from source
+
+Building is for developers; most players should use the release download.
+You need Python 3.11+, Git, and MSYS2 with the MinGW x64 GCC, CMake, Ninja,
+ccache and SDL2 packages.
 
 ```powershell
 git clone --recurse-submodules https://github.com/mstan/MaverickHunterXRecomp.git
 cd MaverickHunterXRecomp
-./engine/build.ps1 -Title ./game.toml -Image D:/MyGames/MaverickHunterX.iso -Output ./build/app
+./engine/build.ps1 -Title ./game.toml -Image D:/Games/MaverickHunterX.iso -Output ./build/app
 ```
 
-This is the engine's quick MinGW profile, with no Release, LTO or PGO step.
-`PSPLLR_BUILD_CACHE` or `-Cache` selects the common engine/source/object cache;
-all titles use that cache. On Windows with G: available it defaults to
-`G:/Caches/pspllr`. See the engine's build documentation for named reference and
-stop-on-miss QA selections.
+The game code is generated from your ISO during the build; your ISO is never
+modified. See the [PSPLLR](https://github.com/mstan/pspllr) repository for
+engine details.
 
-The engine generates the guest code from the original ISO, using the address
-and extent guide in `recompile-coverage.json`. It extracts, decrypts, relocates
-and binds the three required modules in the build tree. The title's producer
-composes instruction hooks there; hook bodies compile from `src/mods`.
-No release source archive or captured memory is a build input. The host runtime
-comes from pinned upstream source plus the engine's committed patches.
-Generated code stays outside Git and the original ISO stays read-only.
-Use the engine's optional `-SourceArchive` argument to produce corresponding
-source as a release output.
+## Legal
 
-The engine's `-Profile release` setting builds an optimized player. After the
-engine and title pins are merged, add `-Package path/to/player.zip` to make the
-Windows release archive; quick trees are refused. Linux uses
-`python3 engine/tools/pspref/native_build.py --title game.toml --image path/to/original.iso --profile release --output build/app --package path/to/player.run`.
-Its player package includes Python and the required runtime libraries.
-
-## Play
-
-Open `build/app/MaverickHunterX.exe` and select your original USA v1.01 UMD ISO.
-It is 470,515,712 bytes with SHA256
-`da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27`.
-Original game/firmware images are external inputs and are never shipped.
-The admitted image path is reused from the shared per-user PSP image library
-when a new profile needs it. No separate firmware image is required for MHX.
-
-The shared recomp-ui menu includes Mods. Fresh profiles enable Widescreen with
-Fit to screen; 16:9, 21:9 and 32:9 are available. Turning Widescreen off restores
-the native 480:272 picture. Diagnostic recording is available as a mod and
-defaults off. Explicit saved mod, audio, input and aspect choices are preserved.
-Title hooks are documented in [src/mods/README.md](src/mods/README.md).
-
-Normal launches use a window and normal audio. Native Memory Stick saves,
-settings and optional recordings live in `UserData`, or the directory selected
-by `PSPLLR_PROFILE`; preserve them when updating. Disposable save states are
-specific to their build.
-
-## Optional mod-plan examples
-
-The Mods page includes two camera examples, both off by default: a guarded
-RAM camera offset and a loaded-image camera initializer patch. Enable one at
-a time. Their expected bytes are generated from the original ISO by the
-engine's tracked build command; no extracted game bytes are stored here.
-The RAM example also enables a trusted frame observer; the image example
-provides an authored memory-backed text overlay at `disc0:/PSPLLR-MOD.txt`.
-Restart Play after changing a plan. See the pinned engine's
-[mod-plan format](engine/docs/MOD-PLANS.md).
-
-The RAM example uses an extreme camera value and can change which scenes and
-code paths are reached. Its instruction counts describe that changed route;
-they are not a performance comparison with an unmodified run.
+This project contains no Capcom game data, and no Sony firmware. You must
+supply your own legally obtained copy of the game. Mega Man and Maverick Hunter
+X are trademarks of Capcom. This project is not affiliated with or endorsed by
+Capcom or Sony.
