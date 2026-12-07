@@ -18,6 +18,7 @@ import unicodedata
 ALLOWED_FILES = frozenset(
     {
         ".gitignore",
+        ".github/raid-discord.png",
         "CMakeLists.txt",
         "LICENSE",
         "LICENSES/GPL-3.0.txt",
@@ -74,6 +75,7 @@ ALLOWED_FILES = frozenset(
 OPTIONAL_FILES = frozenset({'.gitmodules'})
 ENGINE_MODULE = r'\s*\[submodule "engine"\]\s+path\s*=\s*engine\s+url\s*=\s*https://github\.com/mstan/pspllr(?:\.git)?\s*'
 REVIEWED_ARTWORK = {
+    ".github/raid-discord.png": (573522, "859a33c989d49f72b704fa9fabacddf202ad0188522ca42a4cd742dbfc055e87"),
     "assets/boxart.jpg": (96252, "1dcaabefae73dcedb6ce0d0b8cd9faee1c47d67b47dac758e0f732d8226e8381"),
     # README screenshots captured from the recompiled game; reviewed by identity.
     "docs/images/mhx-internal-4x.png": (310087, "43442f569916d7c6e7caa1fc8231f04afe197ce9b3e1b59f263c07ead3bf8294"),
