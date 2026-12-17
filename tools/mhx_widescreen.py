@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Title-owned MHX projection, cull-plane, HUD and backdrop producer.
+"""Title-owned MHX movement, projection, cull-plane, HUD and backdrop hooks.
 
 This is one prepared component of M5/M6, not a claim that world coverage,
 actor activation/retention or 32:9 runtime qualification is complete. Root's
@@ -184,6 +184,28 @@ PAUSE_WORDS = (
 )
 
 
+def instant_movement(text):
+    # ULUS10068 Instant Movement (CWCheat 2003D130 10000013) changes
+    # bnez a1 to an unconditional branch with the same target and delay slot.
+    # Keep the live code guards, branch machinery and original cycle accounting.
+    pc, word = 0x0883d130, 0x14a00013
+    label = f' L_{pc:x}: {{'
+    if text.count(label) != 1:
+        raise ValueError('Missing or duplicate MHX movement branch')
+    start = text.index(label)
+    end = text.index('\n L_', start + len(label))
+    block = text[start:end]
+    predicate = 'const bool taken=(mips->r[5] != 0u);'
+    for expected in (f'const u32 pc={pc}u, word={word}u;',
+                     'Before(mips,pc,word,true,checks,result)',
+                     predicate, f'const u32 destination={0x0883d180}u;'):
+        if block.count(expected) != 1:
+            raise ValueError('Changed MHX movement branch')
+    replacement = ('const bool taken=PspllrMods::TitleEnabled("mhx.enhancement.instant-movement")'
+                   ' || (mips->r[5] != 0u);')
+    return text[:start] + block.replace(predicate, replacement) + text[end:]
+
+
 def apply(files, root=None, loading_backend=None):
     """Compose generated guest instructions and title-owned hook headers only."""
     result = dict(files)
@@ -213,6 +235,7 @@ def apply(files, root=None, loading_backend=None):
     if '#include "Core/PspllrMods.h"' not in text:
         includes += '\n#include "Core/PspllrMods.h"'
     text = text.replace(anchor, anchor + includes, 1)
+    text = instant_movement(text)
     for pc, word, effect, after in HOOKS:
         label = f' L_{pc:x}: {{'
         if text.count(label) != 1:

@@ -2,6 +2,13 @@
   "schema": "pspllr.mod-catalog.v1",
   "features": [
     {
+      "id": "mhx.enhancement.instant-movement",
+      "title": "Instant Movement",
+      "description": "Start moving immediately when you press left or right from a standstill. Turn this off for the original timing.",
+      "enabled_by_default": true,
+      "options": []
+    },
+    {
       "id": "mhx.enhancement.widescreen",
       "title": "Widescreen",
       "description": "Expand the game view, including HUD and actor visibility fixes.",

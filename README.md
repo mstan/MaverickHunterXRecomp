@@ -20,6 +20,9 @@ recompiler.
 
 ## Features
 
+- **Instant Movement** skips the brief wait when you start walking left or
+  right. It's on by default. Turn it off under **Mods** before pressing
+  **Play** to use the original timing.
 - **Widescreen**, on by default. Fit to screen follows your window size; fixed
   16:9, 21:9 and 32:9 views are also available. Turn it off for the original
   PSP picture.
