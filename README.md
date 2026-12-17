@@ -14,8 +14,8 @@ recompiler.
   <img src="docs/images/mhx-widescreen.png" width="880" alt="Maverick Hunter X in widescreen">
 </p>
 
-> **Early preview.** The game is playable, but it has not been verified from
-> start to finish. Expect rough edges, and please report problems in
+> **Early preview.** The game is playable, it has been verified on a normal campaign.
+> Please report problems in
 > [Issues](https://github.com/mstan/MaverickHunterXRecomp/issues).
 
 ## Features
