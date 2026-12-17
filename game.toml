@@ -1,8 +1,8 @@
 schema_version = 2
 
 [release]
-version = "0.3.1"
-visibility = "private"
+version = "0.4.0"
+visibility = "public"
 
 [game]
 id = "megaman-x-maverick-hunter"
