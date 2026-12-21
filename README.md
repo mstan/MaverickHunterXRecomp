@@ -100,6 +100,10 @@ The game code is generated from your ISO during the build; your ISO is never
 modified. See the [PSPLLR](https://github.com/mstan/pspllr) repository for
 engine details.
 
+## Icon credit
+
+The Windows app icon is adapted from **doofytheyam**'s buster artwork.
+
 ## Legal
 
 This project contains no Capcom game data, and no Sony firmware. You must
