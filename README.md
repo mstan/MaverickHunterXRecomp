@@ -100,10 +100,6 @@ The game code is generated from your ISO during the build; your ISO is never
 modified. See the [PSPLLR](https://github.com/mstan/pspllr) repository for
 engine details.
 
-## Icon credit
-
-The Windows app icon is adapted from **doofytheyam**'s buster artwork.
-
 ## Legal
 
 This project contains no Capcom game data, and no Sony firmware. You must
@@ -124,3 +120,7 @@ the engine runtime. See [LICENSING.md](LICENSING.md).
 <p align="center">
   <a href="https://discord.gg/Ad9BwSzctP"><img src=".github/raid-discord.png" alt="Join the Retro AI Development (R.A.I.D.) Discord" width="200"></a>
 </p>
+
+## Acknowledgments
+
+Thank you, **doofytheyam**, for contributing the buster artwork we adapted for the Windows app icon.
