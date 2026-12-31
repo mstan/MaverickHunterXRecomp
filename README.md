@@ -52,27 +52,30 @@ recompiler.
 
 <p align="center">
   <img src="docs/images/mhx-launcher.png" width="560" alt="The launcher">
-  <br><b>The launcher: pick your ISO, controls and mods</b>
+  <br><b>The launcher: pick your disc image, controls and mods</b>
 </p>
 
 ## What you need
 
-Your own copy of **Mega Man Maverick Hunter X, USA v1.01 (ULUS10068)** as an
-`.iso` file. No game data is included with this project.
+Your own copy of **Mega Man Maverick Hunter X, USA v1.01 (ULUS10068)**: a plain
+ISO, or a CSO, ZSO, CHD or ZIP of it. Nothing else, and no PSP firmware. No game
+data is included with this project. The plain ISO has
 
 | | |
 |---|---|
 | Size | 470,515,712 bytes |
 | SHA-256 | `da9d4b1a4af58a8e7b4fab325dcc95c44df7e2124f9b1edbf4284491bc69db27` |
 
-Compressed images (`.cso`) must be converted back to `.iso` first.
+A compressed image is uncompressed once, into the `UserData` folder, when you
+press **Play**; that needs 0.5 GB there. Your image is only read, never changed.
+Version 0.4.0 and older take a plain ISO only.
 
 ## Playing
 
 1. Download and extract the release for your platform.
 2. Open **MaverickHunterX** (`MaverickHunterX.exe` on Windows; on Linux, mark
    the `.run` executable and start it).
-3. Select your ISO and press **Play**.
+3. Select your disc image and press **Play**.
 
 Options such as widescreen, internal resolution and controls are under
 **Mods** and the settings pages in the launcher.
@@ -81,8 +84,13 @@ Options such as widescreen, internal resolution and controls are under
 Q / W = L / R, Enter = Start, Right Shift = Select.
 
 Saves and settings live in the `UserData` folder next to the application.
-Keep it when you update. The launcher remembers your ISO, so you only pick it
-once.
+Keep it when you update. The launcher remembers your disc image, so you only
+pick it once.
+
+Saves from a PSP or an emulator: **Import** beside "Save" takes a save folder (the
+one with `PARAM.SFO`) or a folder with several. **Clear** and Import keep what they
+replace in a dated folder. If an older version kept its saves in a Memory Stick
+folder you chose, they are copied over once, on the first start.
 
 ## Building from source
 
