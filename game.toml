@@ -83,3 +83,8 @@ cover = "assets/boxart.jpg"
 cover_notice = "assets/README.md"
 diagnostic_recording = true
 widescreen_feature = "mhx.enhancement.widescreen"
+
+# How the engine's own switches start in a new profile; players can change them later.
+[launcher.defaults]
+"psp.rendering.internal-resolution" = { enabled = true, options = { scale = 2 } }
+"psp.rendering.supersampling" = { enabled = true, options = { scale = 2 } }

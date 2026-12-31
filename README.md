@@ -26,7 +26,8 @@ recompiler.
 - **Widescreen**, on by default. Fit to screen follows your window size; fixed
   16:9, 21:9 and 32:9 views are also available. Turn it off for the original
   PSP picture.
-- **Higher internal resolution** (2x, 3x or 4x) and optional supersampling.
+- **Higher internal resolution** (2x, 3x or 4x) and **supersampling**. Both are
+  on at 2x by default.
 - Resizable window, keyboard and XInput controllers.
 - Native PSP saves, kept separate from the application so updates don't touch
   them.
