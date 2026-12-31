@@ -17,6 +17,7 @@ import unicodedata
 
 ALLOWED_FILES = frozenset(
     {
+        ".gitattributes",
         ".gitignore",
         ".github/raid-discord.png",
         "CMakeLists.txt",

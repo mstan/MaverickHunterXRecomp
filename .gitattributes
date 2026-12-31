@@ -1,0 +1,2 @@
+# Every checkout holds the committed bytes, whatever Git is set to: the build compares what it reads.
+* -text

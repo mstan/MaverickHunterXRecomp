@@ -162,5 +162,15 @@ class RepositoryPurityTests(unittest.TestCase):
         self.assertIn("index README.md", completed.stderr)
 
 
+class CheckoutTests(unittest.TestCase):
+    def test_a_checkout_has_the_committed_bytes(self) -> None:
+        """Git for Windows rewrites line endings unless a file is marked."""
+        if not (REPOSITORY_ROOT / ".git").exists():
+            self.skipTest("not a checkout")
+        lines = subprocess.run(["git", "ls-files", "--eol"], cwd=REPOSITORY_ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.splitlines()
+        rows = [line.split("\t")[0].split() + [line.split("\t")[1]] for line in lines if not line.endswith("\tengine")]
+        self.assertEqual([row for row in rows if row[2] != "attr/-text" or row[0][2:] != row[1][2:]], [])
+
+
 if __name__ == "__main__":
     unittest.main()
