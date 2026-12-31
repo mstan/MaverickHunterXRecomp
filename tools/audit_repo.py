@@ -37,6 +37,7 @@ ALLOWED_FILES = frozenset(
         "mods/catalog.json",
         "assets/README.md",
         "assets/boxart.jpg",
+        "assets/buster.ico",
         "mods/preloaded/packages/mhx.enhancement.widescreen/1.0.0/manifest.toml",
         "psprecomp.pin",
         "seeds/README.md",
@@ -78,9 +79,10 @@ ENGINE_MODULE = r'\s*\[submodule "engine"\]\s+path\s*=\s*engine\s+url\s*=\s*http
 REVIEWED_ARTWORK = {
     ".github/raid-discord.png": (573522, "859a33c989d49f72b704fa9fabacddf202ad0188522ca42a4cd742dbfc055e87"),
     "assets/boxart.jpg": (96252, "1dcaabefae73dcedb6ce0d0b8cd9faee1c47d67b47dac758e0f732d8226e8381"),
+    "assets/buster.ico": (213190, "d59e5c267c31c3106904266dfe6c6ed0fe0f091ee06b2524f53f1dd997cca60c"),
     # README screenshots captured from the recompiled game; reviewed by identity.
     "docs/images/mhx-internal-4x.png": (310087, "43442f569916d7c6e7caa1fc8231f04afe197ce9b3e1b59f263c07ead3bf8294"),
-    "docs/images/mhx-launcher.png": (135138, "e2e17e319681830fe992980321621ae974828f87fb0603c4d16a44d63266333a"),
+    "docs/images/mhx-launcher.png": (141539, "a6c0bc716ccd7f0a4c59c83df3f41ce315d2a7ec631837cac34dc30112c9ad0a"),
     "docs/images/mhx-native-1x.png": (61735, "1fe31dc137480079310a8a6ecd0d0d06be0c7302840b23813512f5a2aac568f5"),
     "docs/images/mhx-ultrawide-21x9.png": (1251805, "96c77b8d2b295eed17d9889e5e75f5b1fd19087ac23be592cb086ed28b657f0e"),
     "docs/images/mhx-widescreen.png": (875139, "8097151e8b9d239ff8704985880d3817c14fc2e4269e503a502c8cad37d5460c"),
